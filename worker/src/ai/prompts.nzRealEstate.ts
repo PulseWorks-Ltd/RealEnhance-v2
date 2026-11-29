@@ -946,14 +946,44 @@ The result must look:
 • Neutral daylight balanced
 • Sharp and detailed WITHOUT texture loss
 `;
+// Clear sunny sky (owner, Nov 2026): clouds left in partly cloudy skies made
+// exteriors look unfinished. Every cloud that is clearly a cloud is removed;
+// anything uncertain (hills, haze, pale roofs, trees) is left alone. The
+// colour lock was added after a test turned pale bay-window frames black
+// (3 runs in 3 without it, 0 in 3 with it). Tested on 11 photos.
 const STAGE1A_EXTERIOR_DAYLIGHT_SKY_BLOCK = `────────────────────────────────
-SKY ENHANCEMENT (CONDITIONAL & GUARDED)
+SKY ENHANCEMENT (CLEAR SUNNY SKY — CLOUDS REMOVED ONLY WHERE CERTAIN)
 ────────────────────────────────
 
-If the existing sky is flat grey or overcast:
-• You MAY replace it with a 'New Zealand Summer Blue' sky
-  that is saturated but natural.
-• RELIGHTING AUTHORIZATION: If replacing an overcast sky, you MUST introduce realistic warm directional sunlight, subtle specular highlights, and matching soft shadows to integrate the visible building with the new weather. Do not leave the property with flat, overcast lighting.
+Goal: the open sky reads as a clear, sunny New Zealand summer day — a
+cloudless 'New Zealand Summer Blue' sky that is saturated but natural,
+slightly deeper blue at the top of the frame and gently lighter towards
+the horizon.
+
+• Remove every cloud that is CLEARLY a cloud: white or grey cloud shapes
+  in open sky. Fill where they were with the same blue sky gradient
+  around them, so the sky looks evenly clear and seamless.
+• If the existing sky is flat grey, white or overcast, replace it with
+  the clear blue sky.
+• RELIGHTING AUTHORIZATION: Only when the sky was overcast or mostly
+  cloud, introduce realistic warm directional sunlight, subtle specular
+  highlights and matching soft shadows so the building matches the sunny
+  sky. When the photo already has sunlight and shadows, keep them exactly
+  as they are — never move the sun or change shadow directions.
+
+ONLY WHERE CERTAIN — IF UNSURE, DON'T CHANGE IT:
+• Change sky pixels only. Anything you are not sure is cloud stays exactly
+  as it is: white or pale roofs, cladding, walls, fences, white trees or
+  blossom, distant hills, mountains, haze over the horizon, smoke, steam,
+  water, power lines, aerials, birds, the moon.
+• Clouds seen through fine branches, leaves or between power lines may be
+  turned blue only where every branch, leaf and line stays exactly as it
+  is; otherwise leave that cloud showing.
+• Never add clouds, sun discs, sun flares or lens flare.
+• Clearing the sky changes NOTHING else. Every colour on the property stays
+  exactly as it is in the input — window frames and joinery, trims, fascias,
+  gutters, cladding, roof, fences, doors. Glass may show a little more
+  daylight, but frames never change colour (pale frames stay pale).
 
 CRITICAL SKY RULES:
 • The sky mask MUST fully preserve antennas, chimneys,
