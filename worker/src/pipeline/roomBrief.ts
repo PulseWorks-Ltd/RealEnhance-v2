@@ -706,7 +706,7 @@ function makeBedPlanConservativeInner(brief: RoomBrief, roomType: string): { bri
     changed.push("bed pushed away from the door");
     return {
       ...it,
-      placement: `${String(it.placement || "").replace(/\bcente?red\b/gi, "placed").replace(/\.\s*$/, "")} — pushed to the end of the wall furthest from the door (against the corner or out to the edge of the photo, which may cut part of it off), leaving at least one door-width of clear wall before the door frame; it must not be centred on the wall`,
+      placement: `${String(it.placement || "").replace(/\bcente?red\b/gi, "placed").replace(/\.\s*$/, "")} — pushed to the end of the wall furthest from the door (that end may be a corner, or may run off the edge of the photo, which may cut part of the bed off), never the end next to the door — not even when the end next to the door is at the edge of the photo; leave at least one door-width of clear wall before the door frame; it must not be centred on the wall`,
     };
   });
   const bedSpace = (brief as any).bedSpace;
@@ -760,11 +760,18 @@ export function makeCompactBedroomPlan(brief: RoomBrief, roomType: string): { br
     return false;
   });
   // A smaller bed: a queen or king becomes a double.
+  let renamed = false;
   layout = layout.map((it: any) => {
     if (!isBed(it) || !/\b(super ?king|king|queen)\b/i.test(String(it.item))) return it;
     changed.push(`"${String(it.item).slice(0, 40)}" -> double bed`);
+    renamed = true;
     return { ...it, item: "Double bed (1.4 m wide, 2.0 m long)" };
   });
+  // ...and so does every other mention of it (Nov 2026, job_a498e602: the art
+  // was still "above the headboard of the queen bed" next to a double bed).
+  const bigBed = /\b(?:super ?king|king|queen)(?:\s*-?\s*size(?:d)?)?(?=\s+bed\b|\s+bed's\b)/gi;
+  const toDouble = (t: string) => String(t || "").replace(bigBed, "double");
+  if (renamed) layout = layout.map((it: any) => ({ ...it, placement: toDouble(it.placement) }));
   const bed = layout.find(isBed);
   const bedWall = bed ? wallsNamedIn(String(bed.placement || ""), (brief.walls || []) as any)[0]?.name : undefined;
   // Words left in the bed's placement about the dropped pieces would bring them back.
@@ -783,7 +790,7 @@ export function makeCompactBedroomPlan(brief: RoomBrief, roomType: string): { br
   const out: any = {
     ...brief,
     layout,
-    relationships: (brief.relationships || []).filter(dropWords),
+    relationships: (brief.relationships || []).filter(dropWords).map((r: string) => (renamed ? toDouble(r) : r)),
     bedSpace: { ...bs, bedsideTables: 0, ...(/king|queen/i.test(String(bs?.bed || "")) ? { bed: "double" } : {}) },
     compactRoom: { wallMetres: Number(bs.wallMetres), depthMetres: Number(bs.depthMetres) },
   };
