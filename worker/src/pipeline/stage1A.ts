@@ -720,6 +720,38 @@ async function enhanceWithGeminiStage1A(
     }
   }
 
+  // Outlook content guard: with the blue-sky prompt, Gemini sometimes changes
+  // the view itself (owner report, Nov 2026: a neighbour's eave turned to sky,
+  // a clothesline removed, a different roof drawn). Gemini's own result is
+  // measured view by view (lines lost under new blue sky, or lines gained).
+  // If any view changed, every window is put back to the original, whole
+  // (all panes, mullions and frame), colour-matched to the enhanced room; the
+  // brightening below still applies. Code only, no extra AI call.
+  if (stage1ASunnyExteriorPromptInjected && outlookSurvey?.views?.length) {
+    try {
+      const { outlookContentGuardEnabled, checkOutlookContent, restoreWindows } = await import("../validators/stage1AOutlookContentGuard.js");
+      if (outlookContentGuardEnabled()) {
+        const boxes = outlookSurvey.views.map((v: any) => v.box as number[]).filter((b: any) => Array.isArray(b) && b.length === 4);
+        const before = await fs.promises.readFile(sharpPath);
+        const check = await checkOutlookContent(before, await fs.promises.readFile(geminiPath), boxes);
+        let action: "none" | "windows_put_back" = "none";
+        let restored: any = null;
+        if (check.views.some((v) => v.changed)) {
+          const guard = await restoreWindows(before, await fs.promises.readFile(finalGeminiPath), boxes);
+          const repairedPath = finalGeminiPath.replace(/\.(jpg|jpeg|png|webp)$/i, "") + "-outlook-content-guard.webp";
+          await fs.promises.writeFile(repairedPath, guard.image);
+          finalGeminiPath = repairedPath;
+          action = "windows_put_back";
+          restored = { windows: guard.windows, gains: guard.gains, align: guard.align };
+        }
+        console.log("[STAGE1A_OUTLOOK_CONTENT_GUARD]", JSON.stringify({ jobId, imageId, action, views: check.views, restored, align: { rect: check.aligned.rect, match: check.aligned.match } }));
+      }
+    } catch (guardErr) {
+      // Fail-open: never cost a customer their enhancement.
+      logIfNotFocusMode("[stage1A] Outlook content guard failed to run — continuing without it", guardErr);
+    }
+  }
+
   // Brighter, sunnier, greener outlook — code only, inside the surveyed views.
   if (outlookSurvey?.eligible) {
     try {
