@@ -1,7 +1,7 @@
 // client/src/context/AuthContext.tsx
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import clientApi, { apiFetch } from "@/lib/api";
-import { apiFetchSoft } from "@/lib/api";
+import { apiFetchSoft, apiErrorMessage } from "@/lib/api";
 import { requestClearEnhancementState } from "@/lib/enhancement-state";
 
 type AuthUser = {
@@ -29,7 +29,7 @@ type AuthState = {
   signOut: () => Promise<void>;
   refreshUser: () => Promise<AuthUser | null>;
   signInWithEmail: (email: string, password: string) => Promise<AuthUser>;
-  signUpWithEmail: (agencyName: string | null | undefined, fullName: string, email: string, password: string, confirmPassword: string) => Promise<AuthUser>;
+  signUpWithEmail: (agencyName: string | null | undefined, fullName: string, email: string, password: string, confirmPassword: string, botCheck?: { hp: string; formMs: number }) => Promise<AuthUser>;
   requestPasswordReset: (email: string) => Promise<void>;
   confirmPasswordReset: (token: string, newPassword: string) => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
@@ -242,20 +242,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [refreshUser]);
 
-  const signUpWithEmail = useCallback(async (agencyName: string | null | undefined, fullName: string, email: string, password: string, confirmPassword: string): Promise<AuthUser> => {
+  const signUpWithEmail = useCallback(async (agencyName: string | null | undefined, fullName: string, email: string, password: string, confirmPassword: string, botCheck?: { hp: string; formMs: number }): Promise<AuthUser> => {
     try {
       // Create account — apiFetch throws ApiError on non-2xx (returns 201 on success)
       await apiFetch("/api/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ agencyName: agencyName?.trim() || undefined, fullName, email, password, confirmPassword }),
+        body: JSON.stringify({ agencyName: agencyName?.trim() || undefined, fullName, email, password, confirmPassword, ...(botCheck || {}) }),
       });
       // Hydrate full user state (including isSiteAdmin) from /api/auth-user
       const refreshed = await refreshUser();
       if (!refreshed) throw new Error("Signup succeeded but failed to load user data");
       return refreshed;
     } catch (error: any) {
-      throw new Error(error.message || "Signup failed");
+      throw new Error(apiErrorMessage(error, "Signup failed"));
     }
   }, [refreshUser]);
 

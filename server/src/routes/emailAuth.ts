@@ -8,6 +8,7 @@ import { getDisplayName } from "@realenhance/shared/users.js";
 import type { UserRecord } from "@realenhance/shared/types.js";
 import { createAgency } from "@realenhance/shared/agencies.js";
 import { createEmailVerificationToken, consumeEmailVerificationToken } from "../services/emailVerificationTokens.js";
+import { checkSignupThrottle, checkVerificationResendThrottle, signupLooksLikeBot, requestIp, emailDomain } from "../services/abuseGuards.js";
 // Seat limits removed - unlimited users per agency
 
 export function emailAuthRouter() {
@@ -59,6 +60,14 @@ export function emailAuthRouter() {
     try {
       const { agencyName, fullName, email, password, confirmPassword } = req.body || {};
 
+      // Bots: the hidden field filled in, or the form sent faster than a person
+      // could type it (see abuseGuards). Nothing is created and no email is sent.
+      const botReason = signupLooksLikeBot(req.body);
+      if (botReason) {
+        console.warn(`[abuse] signup blocked (${botReason}) ip=${requestIp(req)} domain=${emailDomain(email)}`);
+        return res.status(400).json({ error: "We couldn't create your account. Please try again." });
+      }
+
       const cleanedAgencyName = typeof agencyName === "string" ? agencyName.trim() : "";
       const cleanedFullName = typeof fullName === "string" ? fullName.trim() : "";
 
@@ -92,6 +101,13 @@ export function emailAuthRouter() {
 
       // Check if user already exists
       const normalizedEmail = email.toLowerCase().trim();
+
+      // Limits on sign-ups (each one sends an email to the address typed in).
+      const throttle = await checkSignupThrottle(requestIp(req), normalizedEmail);
+      if (!throttle.allowed) {
+        console.warn(`[abuse] signup throttled (${throttle.reason}) ip=${requestIp(req)} domain=${emailDomain(normalizedEmail)}`);
+        return res.status(429).json({ error: "Too many sign-up attempts. Please try again later, or contact us if you need help." });
+      }
       const existingUser = await getUserByEmail(normalizedEmail);
       if (existingUser) {
         return res.status(409).json({ error: "User with this email already exists" });
@@ -448,6 +464,16 @@ export function emailAuthRouter() {
 
       if (user.emailVerified === true) {
         return res.json({ ok: true, alreadyVerified: true });
+      }
+
+      const throttle = await checkVerificationResendThrottle(user.id);
+      if (!throttle.allowed) {
+        console.warn(`[abuse] verification resend throttled (${throttle.reason}) user=${user.id}`);
+        return res.status(429).json({
+          error: throttle.reason === "minute"
+            ? "We've just sent you an email. Please wait a minute before asking for another."
+            : "We've sent several verification emails today. Please check your inbox and spam folder, or try again tomorrow.",
+        });
       }
 
       const tokenRecord = await createEmailVerificationToken(user.id);

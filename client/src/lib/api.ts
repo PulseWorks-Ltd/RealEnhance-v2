@@ -26,6 +26,17 @@ class ApiError extends Error {
   }
 }
 
+/** The plain sentence from a server error ({"error": "..."}), not the raw text. */
+export function apiErrorMessage(err: any, fallback: string): string {
+  const raw = String(err?.body ?? err?.message ?? "");
+  try {
+    const j = JSON.parse(raw);
+    if (j && typeof j.error === "string" && j.error) return j.error;
+    if (j && typeof j.message === "string" && j.message) return j.message;
+  } catch { /* not JSON */ }
+  return raw && !raw.trim().startsWith("{") && !raw.trim().startsWith("<") ? raw : fallback;
+}
+
 export function api(path: string) {
   return joinUrl(API_BASE, path);
 }

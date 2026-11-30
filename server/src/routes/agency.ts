@@ -2,6 +2,7 @@
 // Agency management routes (unlimited users per agency)
 
 import { AccountAdminError, transferAgencyOwnership } from "../services/accountAdmin.js";
+import { checkInviteThrottle } from "../services/abuseGuards.js";
 import { Router, type Request, type Response } from "express";
 import Stripe from "stripe";
 import {
@@ -487,6 +488,13 @@ router.post("/invite", requireAuth, requireAgencyAdmin, async (req: Request, res
 
     if (role && role !== "admin" && role !== "member") {
       return res.status(400).json({ error: "Role must be 'admin' or 'member'" });
+    }
+
+    // Each invite sends an email: limited per person sending them (abuseGuards).
+    const throttle = await checkInviteThrottle(user.id);
+    if (!throttle.allowed) {
+      console.warn(`[abuse] invite throttled (${throttle.reason}) user=${user.id}`);
+      return res.status(429).json({ error: "You've sent a lot of invites recently. Please try again later, or contact us if you need to add more people." });
     }
 
     // Create invite (seat limit enforced inside)
