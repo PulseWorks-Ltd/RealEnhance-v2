@@ -181,6 +181,9 @@ export type MaskedContext = {
   row: any; // report, filled in step by step
   // After a line-up: the strip next to furniture that runs into the edge
   // Gemini's picture no longer covers; the blend continues the pieces there.
+  // Kitchens: the plan's empty fridge space ([x1, y1, x2, y2], 0-1), where a
+  // fridge Gemini draws is kept (see addFridgeToPlan).
+  fridgeSpaceBox?: number[] | null;
   completionZone?: Uint8Array | null;
   completionBand?: Uint8Array | null;
   // The line-up's empty area (photo size), for the last-resort edge crop.
@@ -268,7 +271,8 @@ export function layersAfterLineUp(layers: TraceLayers, moved: Record<string, Uin
       if (tightFloor) tightFloor[i] = 0;
     }
   }
-  return { ...layers, floor, tightFloor, artRegion: moved.artRegion!, solid, zone, core, legPocket: pocket ? Uint8Array.from(pocket) : null } as TraceLayers;
+  // A moved picture: the fridge's mask no longer lines up, so it isn't used.
+  return { ...layers, floor, tightFloor, artRegion: moved.artRegion!, solid, zone, core, legPocket: pocket ? Uint8Array.from(pocket) : null, applianceKept: null } as TraceLayers;
 }
 
 // Close-up re-trace. The full-image trace sometimes misses a piece — Bedroom
@@ -781,12 +785,19 @@ export async function traceLayers(ctx: MaskedContext) {
   // Appliances (kitchens): their pass is the authority; each is kept only
   // inside an empty appliance space of the real room, then treated exactly
   // like furniture (shadows, edges, lighting).
+  let applianceKept: Uint8Array | null = null;
   let appAll = new Uint8Array(w * h);
   for (const p of passes) if (p.kind === "appliance") for (let i = 0; i < appAll.length; i++) appAll[i] |= p.mask[i];
   appAll = removeSmallComponents(appAll, w, h, minSpeck);
   if (labelComponents(appAll, w, h).some((p) => p.pixels.length >= Math.max(64, Math.round(w * h * 0.0005)))) {
     let spaceRaw: Buffer | null = null;
-    if (ctx.offline || ctx.traceReplay) {
+    // The plan's fridge space (a rough box): when there is one, it is the
+    // space, and the separate appliance-space trace isn't needed (in Nov 2026
+    // logs it never found a space, so every fridge Gemini drew was dropped).
+    const planSpace = ctx.fridgeSpaceBox && ctx.fridgeSpaceBox.length === 4 ? ctx.fridgeSpaceBox : null;
+    if (planSpace) {
+      // nothing to fetch
+    } else if (ctx.offline || ctx.traceReplay) {
       spaceRaw = (ctx.traceReplay || ctx.io.load)?.("3_trace_appliance_spaces_raw.png") ?? null;
     } else {
       spaceRaw = await callGeminiImage({
@@ -812,6 +823,15 @@ export async function traceLayers(ctx: MaskedContext) {
       spaceMask = spaceBin.mask;
       row.applianceSpacePctOfImage = +(ratioOf(spaceMask) * 100).toFixed(1);
     }
+    if (planSpace) {
+      // The box is rough: allow a margin of 3% of the photo on each side.
+      const mx = 0.03, my = 0.03;
+      const x1 = Math.max(0, Math.floor((planSpace[0] - mx) * w)), x2 = Math.min(w - 1, Math.ceil((planSpace[2] + mx) * w));
+      const y1 = Math.max(0, Math.floor((planSpace[1] - my) * h)), y2 = Math.min(h - 1, Math.ceil((planSpace[3] + my) * h));
+      for (let y = y1; y <= y2; y++) spaceMask.fill(1, y * w + x1, y * w + x2 + 1);
+      row.applianceSpaceFromPlan = planSpace;
+      log(ctx, `[${ctx.name}] appliance space from the plan's fridge space: x ${Math.round(planSpace[0] * 100)}-${Math.round(planSpace[2] * 100)}%, y ${Math.round(planSpace[1] * 100)}-${Math.round(planSpace[3] * 100)}%`);
+    }
     const appl = await evaluateReflections(original, staged, appAll, floor, w, h, spaceMask, { what: "appliance", space: "an empty appliance space", maxAreaPct: 15 });
     row.appliances = appl.report;
     for (const piece of appl.report) log(ctx, `[${ctx.name}] appliance ${piece.kept ? "KEPT" : "DROPPED"} (${piece.areaPct}% of image): ${piece.reason}`);
@@ -819,6 +839,12 @@ export async function traceLayers(ctx: MaskedContext) {
       if (appl.dropped[i]) floor[i] = 0;
       if (appl.keep[i]) floor[i] = 1;
     }
+    // A fridge kept inside the plan's fridge space stands in a recess, where
+    // the floating checks can't read a floor line (Nov 2026 test, kitchen of
+    // job_49a8206e: a fridge flush in its alcove was "floating" against the
+    // carpet-to-timber edge in front). Its surroundings were just checked
+    // unchanged, so it is left out of the floating checks.
+    if (planSpace && appl.report.some((r: any) => r.kept)) applianceKept = Uint8Array.from(appl.keep);
   }
   const tracedRatio = ratioOf(floor);
   // Harmonise keeps the tight outline (only small enclosed holes filled), so
@@ -963,7 +989,7 @@ export async function traceLayers(ctx: MaskedContext) {
   }
   const undone = await undoneOverlay(original, staged, solid, w, h);
   save(ctx, "4_changes_removed_by_pasteback.jpg", undone);
-  return { floor, tightFloor, artRegion, solid, zone, core, solidPng, traced, undone, floorOverWall: floorOverWall?.mask ?? null, legPocket };
+  return { floor, tightFloor, artRegion, solid, zone, core, solidPng, traced, undone, floorOverWall: floorOverWall?.mask ?? null, legPocket, applianceKept };
 }
 
 // ── Carry-over (Nov 2026) ───────────────────────────────────────────────────
@@ -1474,6 +1500,10 @@ export async function runMaskedStage2Job(p: {
       try {
         if (fs.existsSync(stagedPath + ".room-brief.json")) attemptBrief = JSON.parse(fs.readFileSync(stagedPath + ".room-brief.json", "utf8"));
       } catch {}
+      {
+        const fsp = attemptBrief?.fridgeSpace;
+        if (fsp?.usable && Array.isArray(fsp.box) && fsp.box.length === 4) ctx = { ...ctx, fridgeSpaceBox: fsp.box.map(Number) };
+      }
       const plannedBedWall = plannedBedWallFromBrief(attemptBrief);
       const bedWallP = BED_WALL_CHECK && !ctx.offline && !carry && /bed/i.test(p.roomType)
         ? getDoors().then((doors) => askBedWall(ctx.originalPath, staged, doors || [], dir, ctx.name, plannedBedWall)).catch(() => null)
@@ -1729,12 +1759,19 @@ export async function runMaskedStage2Job(p: {
             }
           }
         }
-        row.floatingCheck = await checkFloatingFurniture(original, layers.floor, w, h, ctx.staged).catch((e: any) => ({ floating: false, runs: [], error: String(e?.message || e) }));
+        // A fridge standing in the plan's fridge space is left out (see traceLayers).
+        const floatFloor = layers.applianceKept ? (() => {
+          const near = dilate(layers.applianceKept!, w, h, Math.max(1, Math.round(w * 0.004)));
+          const f = Uint8Array.from(layers.floor);
+          for (let i = 0; i < f.length; i++) if (near[i]) f[i] = 0;
+          return f;
+        })() : layers.floor;
+        row.floatingCheck = await checkFloatingFurniture(original, floatFloor, w, h, ctx.staged).catch((e: any) => ({ floating: false, runs: [], error: String(e?.message || e) }));
         // Furniture standing on Gemini's floor where Gemini drew it higher
         // than the real one, read from Gemini's floor line under it (see
         // seamUnderFurniture) — the leg-bottom check can be fooled.
         if (!row.floatingCheck.floating && SEAM_UNDER_CHECK) {
-          const under = await seamUnderFurniture(original, ctx.staged, layers.floor, w, h).catch(() => [] as any[]);
+          const under = await seamUnderFurniture(original, ctx.staged, floatFloor, w, h).catch(() => [] as any[]);
           if (under.length) {
             row.floatingCheck = { floating: true, runs: under, fromGeminiFloorLine: true };
             p.warn?.(`[${ctx.name}] Gemini's floor line under furniture is higher than the real one: ${under.map((r: any) => `x ${r.x1Pct}-${r.x2Pct}% by ${r.gapPct}%`).join("; ")} — the furniture there would float`);
@@ -1804,7 +1841,7 @@ export async function runMaskedStage2Job(p: {
           // How far: Gemini's floor line under the furniture vs the real one
           // where it can be read (the floating check's own gap runs from a
           // table's raised body, not its feet, and overstates it).
-          const under = row.floatingCheck.fromGeminiFloorLine ? row.floatingCheck.runs : await seamUnderFurniture(original, ctx.staged, layers.floor, w, h).catch(() => [] as any[]);
+          const under = row.floatingCheck.fromGeminiFloorLine ? row.floatingCheck.runs : await seamUnderFurniture(original, ctx.staged, floatFloor, w, h).catch(() => [] as any[]);
           for (const r of (under.length ? under : row.floatingCheck.runs)) needDown.push({ x1Pct: r.x1Pct, x2Pct: r.x2Pct, needPct: Number(r.gapPct) });
         }
         if (!lineUpApplied) for (const r of skirtingLeft) if (r.dyPct < 0 && Math.abs(r.dyPct) >= FLOOR_MOVED_RISE_PCT) needDown.push({ x1Pct: r.x1Pct, x2Pct: r.x2Pct, needPct: -r.dyPct });
