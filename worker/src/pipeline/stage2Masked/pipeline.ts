@@ -1729,7 +1729,7 @@ export async function runMaskedStage2Job(p: {
             }
           }
         }
-        row.floatingCheck = await checkFloatingFurniture(original, layers.floor, w, h).catch((e: any) => ({ floating: false, runs: [], error: String(e?.message || e) }));
+        row.floatingCheck = await checkFloatingFurniture(original, layers.floor, w, h, ctx.staged).catch((e: any) => ({ floating: false, runs: [], error: String(e?.message || e) }));
         // Furniture standing on Gemini's floor where Gemini drew it higher
         // than the real one, read from Gemini's floor line under it (see
         // seamUnderFurniture) — the leg-bottom check can be fooled.
@@ -1739,6 +1739,9 @@ export async function runMaskedStage2Job(p: {
             row.floatingCheck = { floating: true, runs: under, fromGeminiFloorLine: true };
             p.warn?.(`[${ctx.name}] Gemini's floor line under furniture is higher than the real one: ${under.map((r: any) => `x ${r.x1Pct}-${r.x2Pct}% by ${r.gapPct}%`).join("; ")} — the furniture there would float`);
           }
+        }
+        if ((row.floatingCheck as any).sameAsGemini?.length) {
+          p.log?.(`[${ctx.name}] not floating: ${(row.floatingCheck as any).sameAsGemini.map((r: any) => `x ${r.x1Pct}-${r.x2Pct}%`).join("; ")} ends above the floor line, but Gemini's picture shows the same room under it (${(row.floatingCheck as any).sameAsGemini.map((r: any) => `${Math.round(r.gapSameAsGemini * 100)}%`).join(", ")} match) — on a benchtop, or the floor line hidden in front`);
         }
         let floorPlan: Awaited<ReturnType<typeof planFloorPatches>> | null = null;
         if (row.floatingCheck.floating) {

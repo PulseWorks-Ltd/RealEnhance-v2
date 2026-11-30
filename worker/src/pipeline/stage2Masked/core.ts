@@ -3322,15 +3322,16 @@ export const FLOAT_FAR_FLOOR_PCT = Number(process.env.FLOAT_FAR_FLOOR_PCT || 22)
 // re-staged for it and attempt 2 was much worse).
 export const FLOAT_EDGE_OVERHANG_MAX_PCT = Number(process.env.FLOAT_EDGE_OVERHANG_MAX_PCT || 8);
 
-export type FloatingRun = { x1Pct: number; x2Pct: number; gapPct: number; bottomPct: number; floorPct: number; gapVsFloor?: { ratio: number; chroma: number } };
+export type FloatingRun = { x1Pct: number; x2Pct: number; gapPct: number; bottomPct: number; floorPct: number; gapVsFloor?: { ratio: number; chroma: number }; gapSameAsGemini?: number };
 
-export async function checkFloatingFurniture(original: Buffer, floorMask: Uint8Array, w: number, h: number) {
+export async function checkFloatingFurniture(original: Buffer, floorMask: Uint8Array, w: number, h: number, staged?: Buffer) {
   // Work at a fixed, modest size: the check is about shapes, not detail.
   const W = 800, H = Math.max(8, Math.round((W * h) / w));
   const line = await realFloorLine(original, W, H);
   const m = await sharp(Buffer.from(floorMask.map((v) => (v ? 255 : 0))), { raw: { width: w, height: h, channels: 1 } })
     .resize(W, H, { fit: "fill" }).extractChannel(0).raw().toBuffer();
   const rgb = await sharp(original).removeAlpha().resize(W, H, { fit: "fill" }).blur(1.5).raw().toBuffer();
+  const stagedRgb = staged ? await sharp(staged).removeAlpha().resize(W, H, { fit: "fill" }).blur(1.5).raw().toBuffer() : null;
   const margin = (FLOAT_GROUND_MARGIN_PCT / 100) * H;
   const near = (FLOAT_NEAR_FLOOR_PCT / 100) * H;
   const far = (Math.max(FLOAT_NEAR_FLOOR_PCT, FLOAT_FAR_FLOOR_PCT) / 100) * H;
@@ -3423,6 +3424,7 @@ export async function checkFloatingFurniture(original: Buffer, floorMask: Uint8A
   const runs: FloatingRun[] = [];
   const standingOnFloor: FloatingRun[] = [];
   const edgeOverhang: FloatingRun[] = [];
+  const sameAsGeminiRuns: FloatingRun[] = [];
   for (let x = 0; x < W; ) {
     if (state[x] !== 2) { x++; continue; }
     let x2 = x;
@@ -3447,21 +3449,62 @@ export async function checkFloatingFurniture(original: Buffer, floorMask: Uint8A
       // stands on the floor has the same floor in the gap as just below the
       // line.
       const gapCheck = gapVsFloor(rgb, line, bottom, x, x2, W, H);
+      const sameAsGemini = stagedRgb ? gapSameAsGemini(rgb, stagedRgb, m, line, bottom, x, x2, W, H) : null;
       const run = {
         x1Pct: +((x / W) * 100).toFixed(1), x2Pct: +((x2 / W) * 100).toFixed(1),
         gapPct: +(((gapSum / n) / H) * 100).toFixed(1),
         bottomPct: +(((bSum / n) / H) * 100).toFixed(1), floorPct: +(((fSum / n) / H) * 100).toFixed(1),
         ...(gapCheck ? { gapVsFloor: { ratio: gapCheck.ratio, chroma: gapCheck.chroma } } : {}),
+        ...(sameAsGemini !== null ? { gapSameAsGemini: sameAsGemini } : {}),
       };
       const atPhotoEdge = x === 0 || x2 === W - 1;
       if (gapCheck?.isFloor) standingOnFloor.push(run);
+      else if (sameAsGemini !== null && sameAsGemini >= FLOAT_SAME_AS_GEMINI_MIN) sameAsGeminiRuns.push(run);
       else if (atPhotoEdge && widthPct <= FLOAT_EDGE_OVERHANG_MAX_PCT && pieceGroundedElsewhere(x, x2)) edgeOverhang.push(run);
       else runs.push(run);
     }
     x = x2 + 1;
   }
-  return { floating: runs.length > 0, runs, ...(standingOnFloor.length ? { standingOnFloor } : {}), ...(edgeOverhang.length ? { edgeOverhang } : {}) };
+  return { floating: runs.length > 0, runs, ...(standingOnFloor.length ? { standingOnFloor } : {}), ...(edgeOverhang.length ? { edgeOverhang } : {}), ...(sameAsGeminiRuns.length ? { sameAsGemini: sameAsGeminiRuns } : {}) };
 }
+
+// Under a "floating" run, between the piece's lowest point and the real floor
+// line: does Gemini's own picture show the same thing there as the real photo?
+// When Gemini drew its floor higher (a real float), its picture has floor right
+// under the piece where the real photo has wall or skirting, so they differ.
+// When they agree, the piece looks the same pasted onto the real photo as in
+// Gemini's picture: a plant on a real benchtop, chairs on carpet behind a
+// foreground bench that hides the floor line, the side of a headboard with
+// wall below (Nov 2026: three jobs failed on these). Share of the gap's pixels
+// that match (0-1), after evening out Gemini's overall lighting; null when the
+// gap is too small to judge.
+function gapSameAsGemini(orig: Buffer, stg: Buffer, mask: Buffer, line: Int32Array | number[], bottom: Int32Array, x1: number, x2: number, W: number, H: number): number | null {
+  const sums = [0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < W * H; i++) {
+    if (mask[i] > 127) continue;
+    for (let c = 0; c < 3; c++) { sums[c] += orig[i * 3 + c]; sums[c + 3] += stg[i * 3 + c]; }
+  }
+  const gain = [0, 1, 2].map((c) => (sums[c + 3] > 0 ? sums[c] / sums[c + 3] : 1));
+  let n = 0, same = 0;
+  for (let x = x1; x <= x2; x++) {
+    const f = line[x];
+    if (f < 0 || bottom[x] < 0) continue;
+    for (let y = bottom[x] + 2; y < f - 1; y++) {
+      const i = y * W + x;
+      if (mask[i] > 127) continue;
+      let d = 0;
+      for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(orig[i * 3 + c] - Math.min(255, stg[i * 3 + c] * gain[c])));
+      n++;
+      if (d <= GAP_SAME_MAX_DIFF) same++;
+    }
+  }
+  return n >= Math.max(20, 0.002 * W * H) ? Number((same / n).toFixed(2)) : null;
+}
+const GAP_SAME_MAX_DIFF = 28;
+// Share of the gap that must match Gemini's picture for a run to be cleared.
+// Nov 2026 measurements: the three false alarms 0.95-1.0; real floats
+// (Bedroom_05, Bedroom_14) 0-0.02. STAGE2_FLOAT_SAME_AS_GEMINI_MIN=2 turns it off.
+export const FLOAT_SAME_AS_GEMINI_MIN = Number(process.env.STAGE2_FLOAT_SAME_AS_GEMINI_MIN || 0.85);
 
 // Does the empty room show the same floor in the gap under a "floating" run as
 // just below the floor line (same columns)? Same floor = similar brightness
