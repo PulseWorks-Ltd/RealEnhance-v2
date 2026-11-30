@@ -786,7 +786,21 @@ export function makeCompactBedroomPlan(brief: RoomBrief, roomType: string): { br
   layout = layout.map((it: any) => it === bed
     ? { ...it, placement: String(it.placement || "").replace(/[^.;—]*\b(bedside|night ?stand|rug|lamp)\b[^.;—]*[.;—]?/gi, "").replace(/\s{2,}/g, " ").trim() || String(it.placement || "") }
     : it);
-  if (!layout.some((it: any) => /art|picture|print|painting/i.test(String(it?.item || "")))) {
+  // Nothing hangs above a headboard that stands under a window (the planner's
+  // own rule). Nov 2026, job_0d5b5a56: this rule added "art above the
+  // headboard" for a bed under the window, and Gemini hung it over the glass.
+  const bedObj: any = layout.find(isBed);
+  const bedWallObj: any = bedObj ? (wallsNamedIn(String(bedObj.placement || ""), (brief.walls || []) as any)[0] as any) : null;
+  const underWindow = !!bedObj && (/\b(under|below|beneath)\b[^.;]{0,40}\b(window|sill)\b/i.test(String(bedObj.placement || ""))
+    || /\bwindow\b/i.test(`${String(bedWallObj?.name || "")} ${String(bedWallObj?.description || "")}`));
+  if (underWindow) {
+    layout = layout.filter((it: any) => {
+      if (!/art|picture|print|painting/i.test(String(it?.item || "")) || !/above the (head|bed)/i.test(String(it?.placement || ""))) return true;
+      changed.push(`dropped "${String(it.item).slice(0, 40)}" above a headboard under a window`);
+      return false;
+    });
+  }
+  if (!underWindow && !layout.some((it: any) => /art|picture|print|painting/i.test(String(it?.item || "")))) {
     layout.push({ item: "Framed wall art (0.8 m wide)", placement: `centred above the headboard${bedWall ? ` on ${bedWall}` : ""}, on plain wall only` });
     changed.push("added artwork above the bed");
   }
@@ -1380,7 +1394,7 @@ export function buildStage2PromptFromRoomBrief(brief: RoomBrief, opts: { roomTyp
       ? [``, `TIGHT SHOT — this photo shows very little floor. Put furniture only on the floor that is visible. Let the bottom or side edge of the photo cut off the foot or near side of the bed or other large pieces, exactly as in a real photo taken from the doorway. Add no rug. The floor, skirting boards and walls stay exactly where they are — never raise the floor or push a wall back to make more room.`]
       : []),
     ...(brief.compactRoom
-      ? [``, `SMALL BEDROOM — add only the bed, the artwork above it and the plant listed above. No rug, no bedside table, no lamp, no other furniture. Keep the floor around the bed clear. Every wall, corner and skirting board stays exactly where it is — never push a wall out or bend a skirting line to make room.`]
+      ? [``, `SMALL BEDROOM — add only the ${(brief.layout || []).some((l: any) => /art|picture|print|painting/i.test(String(l?.item || ""))) ? "bed, the artwork above it and the plant" : "bed and the plant"} listed above${(brief.layout || []).some((l: any) => /art|picture|print|painting/i.test(String(l?.item || ""))) ? "" : " — no artwork"}. No rug, no bedside table, no lamp, no other furniture. Keep the floor around the bed clear. Every wall, corner and skirting board stays exactly where it is — never push a wall out or bend a skirting line to make room.`]
       : []),
     ...(avoid.length ? [``, `AVOID IN THIS ROOM`, ...avoid.map((a) => `- ${a}`)] : []),
     ``,
