@@ -45,7 +45,7 @@ export type RoomBrief = {
   walls: Array<{ name: string; description: string; usableForLargeFurniture: boolean; partlyVisible: boolean }>;
   zones: Array<{ name: string; description: string }>;
   kitchenVisible: boolean;
-  fridgeSpace?: { present: boolean; description?: string };
+  fridgeSpace?: { present: boolean; description?: string; box?: number[]; usable?: boolean };
   // How much dining furniture the visible floor really takes; "none" lets a
   // tight kitchen/dining shot go without a table instead of the image model
   // reshaping the room to make one fit.
@@ -191,7 +191,7 @@ Return ONLY a JSON object:
   "walls": [ { "name": string, "description": string, "usableForLargeFurniture": boolean, "partlyVisible": boolean } ],   // name = where it is in the photo + what is on it ("the wall straight ahead with the high strip window"); partlyVisible = true when the photo shows only part of the wall's length (it runs off the photo edge, or is seen only as a narrow strip beside a door or window); usableForLargeFurniture = true only when the photo shows a long enough plain stretch of it, with the floor in front, for a large piece to stand there
   "zones": [ { "name": string, "description": string } ],
   "kitchenVisible": boolean,
-  "fridgeSpace": { "present": boolean, "description": string },   // true only for an empty cavity clearly built for a fridge
+  "fridgeSpace": { "present": boolean, "description": string, "box_2d": [ymin, xmin, ymax, xmax] },   // true only for an empty cavity clearly built for a fridge (an empty tall opening in the cabinetry, often with a power point and no doors); box_2d = that empty cavity itself, top/left/bottom/right on a 0–1000 scale — only when present
   "diningSpace": { "fits": "full" | "small" | "none", "reason": string },   // only for room types with a dining area
   "bedSpace": { "bed": "king" | "queen" | "double" | "single", "bedsideTables": 0 | 1 | 2, "wallMetres": number, "depthMetres": number, "wallRunsOffPhoto": boolean, "measuredWith": string, "reason": string },   // only for bedrooms. wallRunsOffPhoto = true when the headboard wall's skirting runs off the bottom or side edge of the photo; wallMetres = the plain stretch of the headboard wall whose skirting AND the floor in front of it are both visible (stop where the skirting runs off the photo edge); depthMetres = the visible floor from the headboard wall straight out to the opposite wall, cupboard or photo edge; measuredWith = the reference you measured against (a door ~0.8 m wide, a window, a power socket, the skirting, floor boards)
   "layout": [ { "item": string, "placement": string } ],          // e.g. { "item": "TV", "placement": "mounted on the black TV wall bracket on the white wall on the right, covering the bracket" }
@@ -284,6 +284,14 @@ export function checkWallNames(brief: RoomBrief): string[] {
 
 /** Landmark boxes: Gemini's native box_2d [ymin, xmin, ymax, xmax] on 0–1000 becomes box [x1, y1, x2, y2] on 0–1. */
 export function normaliseLandmarkBoxes(brief: any): void {
+  const fs = brief?.fridgeSpace;
+  const fb = fs && Array.isArray(fs.box_2d) && fs.box_2d.length === 4 ? fs.box_2d.map(Number) : null;
+  if (fb && fb.every((n: number) => Number.isFinite(n))) {
+    const scale = Math.max(...fb) > 1.5 ? 1000 : 1;
+    const [y1, x1, y2, x2] = fb.map((n: number) => Math.min(1, Math.max(0, n / scale)));
+    fs.box = [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)];
+    delete fs.box_2d;
+  }
   for (const l of Array.isArray(brief?.landmarks) ? brief.landmarks : []) {
     const b = Array.isArray(l?.box_2d) && l.box_2d.length === 4 ? l.box_2d.map(Number) : null;
     if (b && b.every((n: number) => Number.isFinite(n))) {
@@ -922,6 +930,47 @@ export function makeLivingPlanConservative(brief: RoomBrief, roomType: string): 
 }
 
 /**
+ * A fridge in the kitchen's empty fridge space (Nov 2026: no staged kitchen
+ * ever got one). The planner finds the cavity (fridgeSpace, with its box) but
+ * nothing turned it into a fridge, and the cavity was even listed to keep
+ * "exactly as in the photo" — empty. When a plausible cavity is found, a
+ * fridge is added to the layout, the keep/avoid lines are told the fridge
+ * goes inside it, and the cavity's box is kept so the appliance step keeps
+ * the fridge Gemini draws there (and nothing outside it).
+ */
+const FRIDGE_WORDS = /fridge|refrigerator|freezer/i;
+const FRIDGE_SPACE_WORDS = /fridge|refrigerator|freezer/i;
+export function addFridgeToPlan(brief: RoomBrief, roomType: string): { brief: RoomBrief; changed: string[] } {
+  const changed: string[] = [];
+  const fs: any = (brief as any)?.fridgeSpace;
+  if (!/kitchen/i.test(String(roomType || "")) || !fs?.present || !Array.isArray(brief?.layout)) return { brief, changed };
+  const box = Array.isArray(fs.box) && fs.box.length === 4 ? fs.box.map(Number) : null;
+  const area = box ? Math.max(0, box[2] - box[0]) * Math.max(0, box[3] - box[1]) : 0;
+  // A fridge space is tall and of a plausible size in the photo.
+  if (!box || area < 0.004 || area > 0.25 || box[3] - box[1] < (box[2] - box[0]) * 0.8) {
+    changed.push(`fridge space not used: ${box ? `its box doesn't look like a fridge space (${Math.round(area * 1000) / 10}% of the photo)` : "no position given"}`);
+    return { brief: { ...brief, fridgeSpace: { ...fs, usable: false } } as RoomBrief, changed };
+  }
+  const where = String(fs.description || "").trim().replace(/[.\s]+$/, "");
+  let layout = brief.layout;
+  if (!layout.some((it: any) => FRIDGE_WORDS.test(String(it?.item || "")))) {
+    layout = [...layout, {
+      item: "Freestanding fridge (stainless steel)",
+      placement: `standing inside the empty fridge space${where ? ` (${where})` : ""}, filling it and standing on the floor, its front about level with the cupboard fronts; the cupboards, benchtop and walls around it stay exactly as they are`,
+    }];
+    changed.push("added a fridge in the fridge space");
+  }
+  const keepUntouched = (brief.keepUntouched || []).map((k: any) => FRIDGE_SPACE_WORDS.test(String(k))
+    ? `${String(k).trim().replace(/[.;,\s]+$/, "")} — except that the fridge stands inside the fridge space`
+    : k);
+  const avoid = (brief.avoid || []).map((a: any) => FRIDGE_SPACE_WORDS.test(String(a))
+    ? `${String(a).trim().replace(/[.;,\s]+$/, "")} — except the fridge, which stands inside the fridge space`
+    : a);
+  if (keepUntouched.some((k: any, i: number) => k !== (brief.keepUntouched || [])[i]) || avoid.some((a: any, i: number) => a !== (brief.avoid || [])[i])) changed.push("keep/avoid lines allow the fridge in its space");
+  return { brief: { ...brief, layout, keepUntouched, avoid, fridgeSpace: { ...fs, usable: true } } as RoomBrief, changed };
+}
+
+/**
  * Storage pieces in living / dining rooms, checked in code: a sideboard,
  * buffet, console, display unit, bookcase or chest of drawers planned against
  * a wall the planner itself marked as only partly visible (or not usable for
@@ -1126,6 +1175,11 @@ export async function buildRoomBrief(params: {
     if (livingRule.changed.length) {
       brief = livingRule.brief;
       console.log("[ROOM_BRIEF_CONSERVATIVE_LIVING]", JSON.stringify({ changed: livingRule.changed }));
+    }
+    const fridgeRule = addFridgeToPlan(brief, params.roomType);
+    if (fridgeRule.changed.length) {
+      brief = fridgeRule.brief;
+      console.log("[ROOM_BRIEF_FRIDGE]", JSON.stringify({ changed: fridgeRule.changed, box: (brief as any).fridgeSpace?.box }));
     }
     const storageRule = dropStorageOnPartWalls(brief, params.roomType);
     if (storageRule.changed.length) {
