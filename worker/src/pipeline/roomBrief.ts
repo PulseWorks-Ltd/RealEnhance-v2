@@ -104,6 +104,10 @@ WHEN THE SOFA WALL IS SHORT: never centre the sofa on it. Push it to one end —
 In "placement", always say what the sofa's back is against (or that it is free-standing between the areas) and where it sits relative to the nearest door (for example "back against the plain left wall, leaving a clear path to the sliding door on its right").
 FILLING A LARGER ROOM (careful — only safe, small pieces): after the main group, look at the floor that is still empty. When the room clearly has space to spare, add at most TWO of these, each only where it clearly fits: a side table with a table lamp beside the sofa or armchair; a low sideboard, console or display unit (about 1.2–1.6 m long, 0.4 m deep) with a few decor items on top, against a plain, solid, clearly visible wall that has no door, doorway or sliding door on it; a floor lamp in a corner beside the seating. In a large room with a clearly empty second area (an empty end of the room or an unused corner), use one of these to fill it — never a second sofa, a second seating group or another large piece. Nothing in a walkway, in front of glass or within one door-width of a door. A small or tight room gets none of these.
 INDOOR PLANT (only for an obvious empty space): add ONE tall potted indoor plant only when the photo shows an obvious empty corner or bare stretch of floor that would otherwise look empty — standing on the floor in that corner, clear of every door, door swing, walkway and window opening. Most rooms need none; never more than one. List it in "layout" when you add it.`;
+  // Nov 2026, job_49a8206e: a 1.5 m sideboard was planned against a wall seen
+  // only as a narrow strip beside the sliding doors; Gemini added a wall down
+  // to the floor to make room and the sideboard overlapped the door.
+  const storage = `STORAGE PIECES (sideboard, buffet, console table, display unit, bookcase, chest of drawers): only against a wall where the photo shows enough of that wall — with the floor in front of it — for the WHOLE piece to stand there. Never against a wall that is only partly visible (it runs off the photo edge, or is seen only as a narrow strip beside a door or window), never overlapping a door, sliding door or window, and never where it would need more wall than the photo shows. If no wall qualifies, leave it out — the room is better without it.`;
   const dining = `DINING AREA: a dining table with 4–6 chairs, freestanding with room to pull the chairs out — never pushed flat against a wall. Only when a ceiling light fitting is clearly visible in the dining area itself (and listed in "landmarks") may the placement say the table is centred under that light, naming it. Otherwise never mention lights, pendants or light fittings for the dining table — describe its position by the walls, windows, kitchen bench and walkways instead (a mention of a light makes the image AI invent one).
 DINING CLEARANCE: leave about one door-width (0.8 m) of clear floor on every side of the table so the chairs can be pulled out. The table and chairs never stand in a door's swing, across a sliding door's path, in a doorway, or on the walking line between two doorways or between the entrance and the kitchen.
 MEASURE WITH THE DOOR AS A RULER: a standard door is about 0.8 m wide. A 4-seat table is about 1.5–1.75 door-widths long, a 6-seat table about 2.25; with chairs pulled out the set needs roughly 2 door-widths more in each direction. When space is at all tight, use a round 4-seat table, then a round bistro table for two.
@@ -111,12 +115,12 @@ A table in the foreground may be partly cut off by the edge of the photo. In "pl
 DINING SPACE CHECK: first judge the open floor you can actually see. If a 4-seat table with chairs pulled out AND a clear walking path will not fit there, plan a small table for two (a round bistro table) instead. If even that would block a walkway, a door, the stairs or the kitchen's working area, plan NO dining table. Record your decision in "diningSpace".`;
   const kitchenOnly = `KITCHEN: do not add large furniture. Bar stools only where an island or peninsula has an overhang for seating; a few small items on the benches (a bowl of fruit, a plant, a chopping board) are enough.`;
   const openPlan = `OPEN-PLAN RULES: each area keeps its own furniture. The dining table goes in the area nearest the kitchen (in front of or beside the kitchen bench/island) — never inside the living area, never in front of the sofa, and never between the sofa and the TV. The living area is the part of the room furthest from the kitchen, around the TV bracket or focal wall. The back of the sofa may face the dining area to separate the two areas. Keep a clear walking path from the entrance to the kitchen.`;
-  if (key === "kitchen_living_dining") return [living, dining, kitchenOnly, openPlan].join("\n");
-  if (key === "kitchen_dining") return [dining, kitchenOnly, `The dining table sits next to the kitchen (in front of or beside the bench/island) without blocking the kitchen's working area, with a clear path into the kitchen.`].join("\n");
-  if (key === "kitchen_living") return [living, kitchenOnly, `The living furniture stays out of the kitchen's working area.`].join("\n");
-  if (key === "living_dining") return [living, dining, openPlan].join("\n");
-  if (key === "dining_room" || key === "dining") return [dining, `Do not add a sofa, armchair, coffee table or TV — this is a dining room only. A sideboard against a solid, clearly visible wall is optional if there is room.`].join("\n");
-  if (key === "living_room" || key === "living") return living;
+  if (key === "kitchen_living_dining") return [living, dining, kitchenOnly, openPlan, storage].join("\n");
+  if (key === "kitchen_dining") return [dining, kitchenOnly, `The dining table sits next to the kitchen (in front of or beside the bench/island) without blocking the kitchen's working area, with a clear path into the kitchen.`, storage].join("\n");
+  if (key === "kitchen_living") return [living, kitchenOnly, `The living furniture stays out of the kitchen's working area.`, storage].join("\n");
+  if (key === "living_dining") return [living, dining, openPlan, storage].join("\n");
+  if (key === "dining_room" || key === "dining") return [dining, `Do not add a sofa, armchair, coffee table or TV — this is a dining room only. A sideboard against a solid, clearly visible wall is optional if there is room.`, storage].join("\n");
+  if (key === "living_room" || key === "living") return [living, storage].join("\n");
   if (key === "kitchen") return kitchenOnly;
   if (key.startsWith("bedroom")) {
     return `BEDROOM: a bed with its headboard against a solid, clearly visible wall — not across a window or in front of a door or wardrobe — with a bedside table and lamp beside it.
@@ -184,7 +188,7 @@ Return ONLY a JSON object:
   "camera": string,               // where the camera stands and what it looks toward
   "landmarks": [ { "id": "L1", "type": ${LANDMARK_TYPES}, "description": string, "box_2d": [ymin, xmin, ymax, xmax] } ],
                                   // description says what it is and where ("black TV wall bracket on the wall on the right of the photo"); box_2d = rough bounding box, top/left/bottom/right on a 0–1000 scale
-  "walls": [ { "name": string, "description": string, "usableForLargeFurniture": boolean, "partlyVisible": boolean } ],   // name = where it is in the photo + what is on it ("the wall straight ahead with the high strip window")
+  "walls": [ { "name": string, "description": string, "usableForLargeFurniture": boolean, "partlyVisible": boolean } ],   // name = where it is in the photo + what is on it ("the wall straight ahead with the high strip window"); partlyVisible = true when the photo shows only part of the wall's length (it runs off the photo edge, or is seen only as a narrow strip beside a door or window); usableForLargeFurniture = true only when the photo shows a long enough plain stretch of it, with the floor in front, for a large piece to stand there
   "zones": [ { "name": string, "description": string } ],
   "kitchenVisible": boolean,
   "fridgeSpace": { "present": boolean, "description": string },   // true only for an empty cavity clearly built for a fridge
@@ -910,6 +914,35 @@ export function makeLivingPlanConservative(brief: RoomBrief, roomType: string): 
   return { brief: { ...brief, layout }, changed };
 }
 
+/**
+ * Storage pieces in living / dining rooms, checked in code: a sideboard,
+ * buffet, console, display unit, bookcase or chest of drawers planned against
+ * a wall the planner itself marked as only partly visible (or not usable for
+ * large furniture) is dropped. Such a wall is usually a narrow strip at the
+ * photo edge; to fit the piece Gemini invents more wall (Nov 2026,
+ * job_49a8206e: a wall added down to the floor beside the sliding doors).
+ * TV units are not touched (see the TV rules).
+ */
+const STORAGE_ITEM = /sideboard|buffet|credenza|console(?! unit)|display (?:unit|cabinet)|bookcase|book ?shel|shelving|hutch|chest of drawers|dresser/i;
+export function dropStorageOnPartWalls(brief: RoomBrief, roomType: string): { brief: RoomBrief; changed: string[] } {
+  const changed: string[] = [];
+  if (!/living|dining/i.test(String(roomType || "")) || !Array.isArray(brief?.layout) || !Array.isArray(brief?.walls)) return { brief, changed };
+  const layout = brief.layout.filter((it: any) => {
+    const name = String(it?.item || "");
+    if (!STORAGE_ITEM.test(name) || /\btv\b|television|media/i.test(name)) return true;
+    const walls = wallsNamedIn(String(it?.placement || ""), brief.walls as any) as any[];
+    const bad = walls.find((w) => w?.partlyVisible === true || w?.usableForLargeFurniture === false);
+    if (!bad) return true;
+    changed.push(`dropped "${name.slice(0, 40)}": planned against "${String(bad.name).slice(0, 60)}", which is ${bad.partlyVisible === true ? "only partly visible" : "not usable for large furniture"}`);
+    return false;
+  });
+  if (!changed.length) return { brief, changed };
+  const dropped = brief.layout.filter((it: any) => !layout.includes(it)).map((it: any) => String(it?.item || "").toLowerCase());
+  const mentions = (t: string) => /sideboard|buffet|credenza|console|display|bookcase|shel|hutch|drawers|dresser/i.test(t) && dropped.some((d) => STORAGE_ITEM.test(d));
+  const relationships = Array.isArray((brief as any).relationships) ? (brief as any).relationships.filter((r: string) => !mentions(String(r))) : (brief as any).relationships;
+  return { brief: { ...brief, layout, ...(relationships ? { relationships } : {}) } as RoomBrief, changed };
+}
+
 // Door words on a wall, after removing phrases that say there is none
 // ("plain wall with no doors") or that only point at a door elsewhere
 // ("opposite the door").
@@ -1086,6 +1119,11 @@ export async function buildRoomBrief(params: {
     if (livingRule.changed.length) {
       brief = livingRule.brief;
       console.log("[ROOM_BRIEF_CONSERVATIVE_LIVING]", JSON.stringify({ changed: livingRule.changed }));
+    }
+    const storageRule = dropStorageOnPartWalls(brief, params.roomType);
+    if (storageRule.changed.length) {
+      brief = storageRule.brief;
+      console.log("[ROOM_BRIEF_STORAGE_DROPPED]", JSON.stringify({ changed: storageRule.changed }));
     }
     const deskRule = makeDeskPlanConservative(brief, params.roomType);
     if (deskRule.changed.length) {

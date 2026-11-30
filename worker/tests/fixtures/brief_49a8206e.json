@@ -1,0 +1,154 @@
+{
+  "roomSummary": "This is an open-plan kitchen and dining room featuring hard flooring in the kitchen zone and dark carpet in the dining space. Large sliding glass doors open to an outdoor yard, with ample floor area for a full dining suite.",
+  "camera": "The camera stands in the dining area looking toward the kitchen island and the sliding glass doors opening to the backyard.",
+  "landmarks": [
+    {
+      "id": "L1",
+      "type": "kitchen_island",
+      "description": "dark kitchen island with white benchtop and integrated sink with gooseneck faucet",
+      "box": [
+        0.289,
+        0.471,
+        0.608,
+        0.701
+      ]
+    },
+    {
+      "id": "L2",
+      "type": "kitchen_cabinetry",
+      "description": "tall white pantry cabinets and upper cabinetry surrounding the fridge cavity on the left",
+      "box": [
+        0.07,
+        0.262,
+        0.326,
+        0.638
+      ]
+    },
+    {
+      "id": "L3",
+      "type": "sliding_door",
+      "description": "black-framed double sliding glass doors leading out to the fenced yard",
+      "box": [
+        0.606,
+        0.28,
+        0.96,
+        0.698
+      ]
+    },
+    {
+      "id": "L4",
+      "type": "window",
+      "description": "horizontal black-framed window on the far kitchen wall above the rear bench",
+      "box": [
+        0.32,
+        0.336,
+        0.439,
+        0.455
+      ]
+    },
+    {
+      "id": "L5",
+      "type": "appliance",
+      "description": "stainless steel wall-mounted rangehood on the far kitchen wall",
+      "box": [
+        0.463,
+        0.311,
+        0.542,
+        0.396
+      ]
+    },
+    {
+      "id": "L6",
+      "type": "switch_or_outlet",
+      "description": "light switch plate on the wall on the right of the photo with the light switch",
+      "box": [
+        0.938,
+        0.465,
+        0.967,
+        0.497
+      ]
+    }
+  ],
+  "walls": [
+    {
+      "name": "the wall on the left with tall white kitchen cabinetry and fridge cavity",
+      "description": "white wall fitted with floor-to-ceiling kitchen pantry cupboards and an open fridge recess",
+      "usableForLargeFurniture": false,
+      "partlyVisible": true
+    },
+    {
+      "name": "the far wall with the kitchen window and rangehood",
+      "description": "exterior kitchen wall hosting the splashback, cooktop, rangehood, and horizontal window",
+      "usableForLargeFurniture": false,
+      "partlyVisible": false
+    },
+    {
+      "name": "the wall straight ahead with the black-framed sliding glass doors",
+      "description": "exterior dining wall mostly occupied by large black-framed glass sliding doors",
+      "usableForLargeFurniture": false,
+      "partlyVisible": false
+    },
+    {
+      "name": "the wall on the right of the photo with the light switch",
+      "description": "plain vertical white wall on the right side of the dining room running into the foreground",
+      "usableForLargeFurniture": true,
+      "partlyVisible": true
+    }
+  ],
+  "zones": [
+    {
+      "name": "kitchen zone",
+      "description": "the area with wood-look plank flooring housing the kitchen island, rear bench, and cabinetry"
+    },
+    {
+      "name": "dining zone",
+      "description": "the open carpeted area directly in front of the kitchen island and sliding doors"
+    }
+  ],
+  "kitchenVisible": true,
+  "fridgeSpace": {
+    "present": true,
+    "description": "recessed alcove between the tall white pantry cupboards and the rear kitchen bench on the wall on the left with tall white kitchen cabinetry and fridge cavity"
+  },
+  "diningSpace": {
+    "fits": "full",
+    "reason": "The carpeted open-plan area provides more than 3 meters of width and depth in front of the kitchen island, easily accommodating a full 6-seat dining table with generous clearance to both the kitchen and the sliding doors."
+  },
+  "bedSpace": {
+    "bed": "queen",
+    "bedsideTables": 0,
+    "wallMetres": 0,
+    "depthMetres": 0,
+    "wallRunsOffPhoto": false,
+    "measuredWith": "not a bedroom",
+    "reason": "This is an open-plan kitchen and dining room."
+  },
+  "layout": [
+    {
+      "item": "Dining table and 6 chairs (1.8 m long table)",
+      "placement": "freestanding in the center of the carpeted dining zone, positioned parallel to the dark kitchen island, leaving over 1 meter of clearance from the island face and 1.2 meters from the wall straight ahead with the black-framed sliding glass doors"
+    },
+    {
+      "item": "Sideboard cabinet (1.5 m long)",
+      "placement": "flat against the wall on the right of the photo with the light switch, positioned clear of the sliding door track switch plate"
+    }
+  ],
+  "relationships": [
+    "The dining table and chairs sit entirely on the carpeted floor in front of the kitchen island, keeping the wood-look walkway into the kitchen completely unobstructed.",
+    "The dining suite maintains generous clearance from the wall straight ahead with the black-framed sliding glass doors so people can walk outside easily.",
+    "The sideboard cabinet rests against the wall on the right of the photo with the light switch, framing the dining zone without crowding the table chairs."
+  ],
+  "avoid": [
+    "Do not place dining chairs or tables across the track of the sliding doors on the wall straight ahead with the black-framed sliding glass doors.",
+    "Do not place bar stools against the dark kitchen island as the front panel does not feature an overhang.",
+    "Do not position furniture that blocks the walkway between the carpet and the wood-look flooring into the kitchen.",
+    "Do not place any furniture against the wall on the left with tall white kitchen cabinetry and fridge cavity."
+  ],
+  "keepUntouched": [
+    "the dark kitchen island with white benchtop, sink, and tapware",
+    "the tall white kitchen cabinetry and fridge alcove on the wall on the left with tall white kitchen cabinetry and fridge cavity",
+    "the black-framed sliding glass doors on the wall straight ahead with the black-framed sliding glass doors",
+    "the light switch on the wall on the right of the photo with the light switch",
+    "the window and rangehood on the far wall with the kitchen window and rangehood"
+  ]
+}
