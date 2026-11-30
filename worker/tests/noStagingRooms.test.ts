@@ -219,3 +219,31 @@ describe("small bedroom: every mention of the bed size follows the smaller bed (
     expect(makeCompactBedroomPlan(brief, "bedroom").brief.layout[1].placement).toMatch(/king bed/);
   });
 });
+
+// Nov 2026, job_0d5b5a56: the small-bedroom rule added "art above the
+// headboard" for a bed under the window; Gemini hung it over the glass.
+describe("small bedroom: no artwork above a headboard under a window", () => {
+  const wall = (name: string, description = "") => ({ name, description, usableForLargeFurniture: true, partlyVisible: false });
+  const base = (placement: string, extra: any[] = []) => ({
+    walls: [wall("the wall on the left with the large black-framed window", "exterior wall with a large window"), wall("the plain wall on the right")],
+    bedSpace: { bed: "single", bedsideTables: 0, wallMetres: 3, depthMetres: 2.3 },
+    layout: [{ item: "Single bed (0.9 m wide)", placement }, ...extra],
+  } as any);
+  it("adds no art, and the staging prompt asks for none", () => {
+    const { brief: out, changed } = makeCompactBedroomPlan(base("low headboard against the wall on the left with the large black-framed window, below the sill"), "bedroom");
+    expect(out.layout.some((l: any) => /art/i.test(l.item))).toBe(false);
+    expect(out.layout.some((l: any) => /plant/i.test(l.item))).toBe(true);
+    expect(changed.join(" ")).not.toMatch(/added artwork/);
+    const prompt = buildStage2PromptFromRoomBrief(out, { roomType: "bedroom" });
+    expect(prompt).toMatch(/SMALL BEDROOM — add only the bed and the plant listed above — no artwork/);
+  });
+  it("drops the planner's own art above that headboard", () => {
+    const { brief: out } = makeCompactBedroomPlan(base("headboard below the window sill on the wall on the left with the large black-framed window", [{ item: "Framed wall art (0.8 m wide)", placement: "centred above the headboard on the wall on the left with the large black-framed window" }]), "bedroom");
+    expect(out.layout.some((l: any) => /art/i.test(l.item))).toBe(false);
+  });
+  it("still adds art above a headboard on a plain wall", () => {
+    const { brief: out } = makeCompactBedroomPlan(base("headboard against the plain wall on the right, toward the far corner"), "bedroom");
+    expect(out.layout.some((l: any) => /art/i.test(l.item))).toBe(true);
+    expect(buildStage2PromptFromRoomBrief(out, { roomType: "bedroom" })).toMatch(/add only the bed, the artwork above it and the plant listed above\./);
+  });
+});
