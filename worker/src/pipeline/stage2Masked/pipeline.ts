@@ -824,10 +824,14 @@ export async function traceLayers(ctx: MaskedContext) {
       row.applianceSpacePctOfImage = +(ratioOf(spaceMask) * 100).toFixed(1);
     }
     if (planSpace) {
-      // The box is rough: allow a margin of 3% of the photo on each side.
+      // The box is rough: allow a margin of 3% of the photo on each side. A
+      // fridge stands on the floor, so the space runs from the box's top down
+      // to the bottom of the photo (Nov 2026, job_7f30e13f: the planner boxed
+      // only the open cubby above the fridge gap, so a fridge drawn neatly in
+      // the gap was "not inside" the space, dropped, and the job failed).
       const mx = 0.03, my = 0.03;
       const x1 = Math.max(0, Math.floor((planSpace[0] - mx) * w)), x2 = Math.min(w - 1, Math.ceil((planSpace[2] + mx) * w));
-      const y1 = Math.max(0, Math.floor((planSpace[1] - my) * h)), y2 = Math.min(h - 1, Math.ceil((planSpace[3] + my) * h));
+      const y1 = Math.max(0, Math.floor((planSpace[1] - my) * h)), y2 = h - 1;
       for (let y = y1; y <= y2; y++) spaceMask.fill(1, y * w + x1, y * w + x2 + 1);
       row.applianceSpaceFromPlan = planSpace;
       log(ctx, `[${ctx.name}] appliance space from the plan's fridge space: x ${Math.round(planSpace[0] * 100)}-${Math.round(planSpace[2] * 100)}%, y ${Math.round(planSpace[1] * 100)}-${Math.round(planSpace[3] * 100)}%`);
@@ -1388,6 +1392,24 @@ export type MaskedJobResult =
 // reason: blocked doorway, reshaped room, structure check or processing
 // failure); if the re-staged result also fails, the caller falls back to the
 // last good output (the Stage 2 input).
+/**
+ * Skirting runs lying mostly (≥ 60% of their width) within the columns of a
+ * kept appliance (widened by 1% of the photo each side).
+ */
+export function runsMostlyOverColumns<T extends { x1Pct: number; x2Pct: number }>(runs: T[], mask: ArrayLike<number>, w: number, h: number): T[] {
+  const cols = new Uint8Array(w);
+  for (let i = 0; i < w * h; i++) if (mask[i]) cols[i % w] = 1;
+  const pad = Math.max(1, Math.round(w * 0.01));
+  const wide = new Uint8Array(w);
+  for (let x = 0; x < w; x++) if (cols[x]) for (let k = Math.max(0, x - pad); k <= Math.min(w - 1, x + pad); k++) wide[k] = 1;
+  return runs.filter((r) => {
+    const a = Math.max(0, Math.floor((r.x1Pct / 100) * w)), b = Math.min(w - 1, Math.ceil((r.x2Pct / 100) * w));
+    let n = 0;
+    for (let x = a; x <= b; x++) n += wide[x];
+    return b >= a && n / (b - a + 1) >= 0.6;
+  });
+}
+
 export async function runMaskedStage2Job(p: {
   inputPath: string; // Stage 2 input (Stage 1A, or 1B if decluttered)
   roomType: string;
@@ -1698,6 +1720,17 @@ export async function runMaskedStage2Job(p: {
           const sk = await measureSkirtingOffsets(original, ctx.staged, layers.solid, w, h).catch((e: any) => ({ runs: [] as SkirtingRun[], checkedColsPct: 0, error: String(e?.message || e) }));
           realLineForLineUp = (sk as any).realLine || [];
           colOffsetsForLineUp = (sk as any).colOffsets || null;
+          // A fridge kept in the plan's fridge space hides the floor line of
+          // its gap, so the floor line there can't be read: skirting runs
+          // mostly within the fridge's width are left out (as in the floating
+          // checks; Nov 2026, job_7f30e13f: the fridge's base read as a floor
+          // line 4% too high, both attempts failed).
+          const applianceRuns = layers.applianceKept ? runsMostlyOverColumns(sk.runs, layers.applianceKept, w, h) : [];
+          if (applianceRuns.length) {
+            sk.runs = sk.runs.filter((r) => !applianceRuns.includes(r));
+            row.skirtingBesideApplianceIgnored = applianceRuns;
+            p.log?.(`[${ctx.name}] skirting beside furniture: ${applianceRuns.map((r) => `${r.dyPct}% at x ${r.x1Pct}-${r.x2Pct}%`).join("; ")} left out — a fridge kept in its fridge space covers that floor line`);
+          }
           row.skirtingBeside = { runs: sk.runs, checkedColsPct: sk.checkedColsPct }; // (not the floor line itself: it would bloat the logged report)
           skirtingLeft = sk.runs;
           if (sk.runs.length) {
