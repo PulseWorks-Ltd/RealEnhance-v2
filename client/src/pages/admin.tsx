@@ -188,6 +188,9 @@ export default function AdminDashboard() {
   const [newEmail, setNewEmail] = useState("");
   const [confirmEmail, setConfirmEmail] = useState("");
   const [accountBusy, setAccountBusy] = useState(false);
+  // Delete a junk agency (never used; the server checks, see agencyDelete).
+  const [deleteCheck, setDeleteCheck] = useState<{ ok: boolean; reasons: string[]; users: Array<{ id: string; email: string }> } | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
   const [creatingPromo, setCreatingPromo] = useState(false);
 
   const [newPromoCode, setNewPromoCode] = useState("");
@@ -341,6 +344,11 @@ export default function AdminDashboard() {
     setDetailOpen(true);
     setDetailLoading(true);
     setDetail(null);
+    setDeleteCheck(null);
+    setDeleteConfirm("");
+    apiJson<any>(`/api/admin/dashboard/agencies/${encodeURIComponent(agencyId)}/delete-check`)
+      .then((c) => setDeleteCheck({ ok: !!c?.ok, reasons: c?.reasons || [], users: c?.users || [] }))
+      .catch(() => setDeleteCheck({ ok: false, reasons: ["couldn't check this agency"], users: [] }));
     try {
       const data = await apiJson<AgencyDetail>(`/api/admin/dashboard/agencies/${encodeURIComponent(agencyId)}`);
       setDetail(data);
@@ -392,6 +400,26 @@ export default function AdminDashboard() {
       await openDetail(detail.agencyId);
     } catch (err) {
       toast({ title: "Couldn't sync from Stripe", description: apiErrorMessage(err, "Please try again."), variant: "destructive" });
+    } finally {
+      setAccountBusy(false);
+    }
+  }
+
+  async function handleDeleteAgency() {
+    if (!detail) return;
+    setAccountBusy(true);
+    try {
+      const r: any = await apiJson(`/api/admin/dashboard/agencies/${encodeURIComponent(detail.agencyId)}/delete`, {
+        method: "POST",
+        body: JSON.stringify({ confirmName: deleteConfirm }),
+      });
+      toast({ title: "Agency deleted", description: `${detail.agencyName} and ${r?.usersDeleted ?? 0} user account(s) were removed.` });
+      const gone = detail.agencyId;
+      setAgencies((prev) => prev.filter((a: any) => a.agencyId !== gone));
+      setDetailOpen(false);
+      setDetail(null);
+    } catch (err) {
+      toast({ title: "Couldn't delete the agency", description: apiErrorMessage(err, "Please try again."), variant: "destructive" });
     } finally {
       setAccountBusy(false);
     }
@@ -781,6 +809,40 @@ export default function AdminDashboard() {
                       ))}
                     </TableBody>
                   </Table>
+                )}
+              </Section>
+
+              {/* Delete a junk agency (only one that has never been used) */}
+              <Section title="Delete agency">
+                {!deleteCheck ? (
+                  <p className="text-sm text-muted-foreground">Checking whether this agency can be deleted…</p>
+                ) : !deleteCheck.ok ? (
+                  <p className="text-sm text-muted-foreground" data-testid="admin-delete-blocked">
+                    Can't be deleted: {deleteCheck.reasons.join("; ")}. Only agencies that have never been used can be deleted.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">
+                      This agency has never been used. Deleting it removes the agency and its {deleteCheck.users.length} user account(s)
+                      {deleteCheck.users.length ? ` (${deleteCheck.users.map((u) => u.email).join(", ")})` : ""}. This can't be undone.
+                    </p>
+                    <Input
+                      value={deleteConfirm}
+                      onChange={(e) => setDeleteConfirm(e.target.value)}
+                      placeholder={`Type "${detail.agencyName}" to confirm`}
+                      disabled={accountBusy}
+                      data-testid="admin-delete-confirm"
+                    />
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={handleDeleteAgency}
+                      disabled={accountBusy || deleteConfirm.trim() !== detail.agencyName.trim()}
+                      data-testid="admin-delete-agency"
+                    >
+                      {accountBusy ? "Deleting..." : "Delete agency"}
+                    </Button>
+                  </div>
                 )}
               </Section>
             </div>

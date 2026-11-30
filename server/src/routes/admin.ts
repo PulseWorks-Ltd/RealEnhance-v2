@@ -13,6 +13,7 @@ const adminStripe = process.env.STRIPE_SECRET_KEY
   : null;
 import { getUserById } from "../services/users.js";
 import { AccountAdminError, changeUserLoginEmail, transferAgencyOwnership } from "../services/accountAdmin.js";
+import { checkAgencyDeletable, deleteJunkAgency } from "../services/agencyDelete.js";
 import { PLAN_LIMITS } from "@realenhance/shared/plans.js";
 import type { PlanTier } from "@realenhance/shared/auth/types.js";
 import type { UserRecord } from "@realenhance/shared/types.js";
@@ -632,6 +633,42 @@ router.post("/agencies/:agencyId/transfer-ownership", requireAuth, requireSiteAd
     if (err instanceof AccountAdminError) return res.status(err.status).json({ error: err.code, message: err.message });
     console.error("[ADMIN DASHBOARD] transfer-ownership error:", err);
     res.status(500).json({ error: "TRANSFER_FAILED", message: "Couldn't transfer ownership." });
+  }
+});
+
+/**
+ * GET  /agencies/:agencyId/delete-check  -> can this agency be deleted, and if not, why
+ * POST /agencies/:agencyId/delete  { confirmName }
+ * Site admin: delete a junk agency that has never been used (see agencyDelete).
+ * The agency's name must be typed to confirm.
+ */
+router.get("/agencies/:agencyId/delete-check", requireAuth, requireSiteAdmin, async (req: Request, res: Response) => {
+  try {
+    const check = await checkAgencyDeletable(String(req.params.agencyId));
+    res.json(check);
+  } catch (err: any) {
+    console.error("[ADMIN DASHBOARD] delete-check error:", err?.message || err);
+    res.status(500).json({ error: "DELETE_CHECK_FAILED", message: "Couldn't check this agency." });
+  }
+});
+
+router.post("/agencies/:agencyId/delete", requireAuth, requireSiteAdmin, async (req: Request, res: Response) => {
+  try {
+    const agencyId = String(req.params.agencyId);
+    const check = await checkAgencyDeletable(agencyId);
+    if (!check.agency) return res.status(404).json({ error: "NOT_FOUND", message: "Agency not found." });
+    if (String(req.body?.confirmName ?? "").trim() !== check.agency.name.trim()) {
+      return res.status(400).json({ error: "CONFIRM_NAME", message: "Type the agency's name exactly to confirm." });
+    }
+    if (!check.ok) return res.status(409).json({ error: "NOT_DELETABLE", message: `This agency can't be deleted: ${check.reasons.join("; ")}.`, reasons: check.reasons });
+    const actor = String(((req as any).user as UserRecord)?.email || "site-admin");
+    const ip = ((req.headers["x-forwarded-for"] as string) || "").split(",")[0]?.trim() || req.ip;
+    const result = await deleteJunkAgency(agencyId, actor, ip);
+    if (!result.deleted) return res.status(409).json({ error: "NOT_DELETABLE", message: `This agency can't be deleted: ${result.check.reasons.join("; ")}.`, reasons: result.check.reasons });
+    res.json({ ok: true, agencyId, usersDeleted: result.check.users.length });
+  } catch (err: any) {
+    console.error("[ADMIN DASHBOARD] delete agency error:", err?.message || err);
+    res.status(500).json({ error: "DELETE_FAILED", message: "Couldn't delete the agency. Nothing may have changed; check the list." });
   }
 });
 
