@@ -165,3 +165,57 @@ describe("compact bedrooms: bed, artwork and a plant only", () => {
     expect(makeCompactBedroomPlan({ ...brief, bedSpace: { bed: "queen", wallMetres: 3.6, depthMetres: 3.4 } }, "bedroom").changed).toHaveLength(0);
   });
 });
+
+import { makeBedPlanConservative } from "../src/pipeline/roomBrief";
+// Nov 2026, job_a498e602: "pushed to the end furthest from the door (against
+// the corner or out to the edge of the photo)" let Gemini push the bed to the
+// photo edge, which in that room was the doorway end.
+describe("bed wording never sends the bed to the door end (fix A)", () => {
+  const brief: any = {
+    walls: [{ name: "the plain solid wall on the right of the photo", description: "", usableForLargeFurniture: true, partlyVisible: true }],
+    layout: [
+      { item: "Queen bed (1.5 m wide)", placement: "against the plain solid wall on the right of the photo, centred" },
+      { item: "Bedside table", placement: "left of the bed" },
+      { item: "Bedside table", placement: "right of the bed, near the door" },
+    ],
+    bedSpace: { bed: "queen", bedsideTables: 2, wallMetres: 3.6, depthMetres: 3.6 },
+  };
+  it("says which end, and that the photo edge is no excuse to go next to the door", () => {
+    const out = makeBedPlanConservative(brief, "bedroom").brief;
+    const bed = out.layout.find((l: any) => /bed\b/i.test(l.item) && !/bedside/i.test(l.item))!;
+    expect(bed.placement).toMatch(/furthest from the door/);
+    expect(bed.placement).toMatch(/never the end next to the door — not even when the end next to the door is at the edge of the photo/);
+    expect(bed.placement).not.toMatch(/against the corner or out to the edge of the photo/);
+  });
+});
+
+describe("small bedroom: every mention of the bed size follows the smaller bed (fix C)", () => {
+  const wall = (name: string) => ({ name, description: "", usableForLargeFurniture: true, partlyVisible: false });
+  it("the artwork no longer refers to a queen bed", () => {
+    const brief: any = {
+      walls: [wall("the plain wall on the right")],
+      bedSpace: { bed: "queen", bedsideTables: 0, wallMetres: 3.2, depthMetres: 2.8 },
+      layout: [
+        { item: "Queen bed (1.5 m wide, 2.05 m long)", placement: "against the plain wall on the right, toward the far corner" },
+        { item: "Framed artwork (1.0 m wide)", placement: "centered on the plain wall on the right directly above the headboard of the queen bed" },
+      ],
+      relationships: ["The queen-size bed is the focus of the room."],
+    };
+    const { brief: out } = makeCompactBedroomPlan(brief, "bedroom");
+    const text = JSON.stringify(out.layout) + JSON.stringify(out.relationships);
+    expect(text).not.toMatch(/queen/i);
+    expect(out.layout[1].placement).toMatch(/headboard of the double bed/);
+    expect(out.relationships[0]).toMatch(/double bed/);
+  });
+  it("leaves the wording alone when the bed was already a double", () => {
+    const brief: any = {
+      walls: [wall("the plain wall on the right")],
+      bedSpace: { bed: "double", bedsideTables: 0, wallMetres: 3.2, depthMetres: 2.8 },
+      layout: [
+        { item: "Double bed (1.4 m wide)", placement: "against the plain wall on the right" },
+        { item: "Framed artwork", placement: "above the headboard, unlike a king bed would need" },
+      ],
+    };
+    expect(makeCompactBedroomPlan(brief, "bedroom").brief.layout[1].placement).toMatch(/king bed/);
+  });
+});
