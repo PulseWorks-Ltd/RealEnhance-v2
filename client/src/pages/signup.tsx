@@ -26,6 +26,10 @@ export default function Signup() {
   const [loading, setLoading] = useState(false);
   const [inviteInfo, setInviteInfo] = useState<{ email: string; agencyName: string } | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  // Bot trap (see server abuseGuards): a field people never see, and the time
+  // between the form appearing and being sent.
+  const [hp, setHp] = useState("");
+  const [formShownAt] = useState(() => Date.now());
 
   const { signUpWithEmail, ensureSignedIn } = useAuth();
   const navigate = useNavigate();
@@ -101,7 +105,7 @@ export default function Signup() {
         navigate("/upload");
       } else {
         // Regular signup flow
-        await signUpWithEmail(agencyName.trim() || undefined, fullName.trim(), email.trim(), password, confirmPassword);
+        await signUpWithEmail(agencyName.trim() || undefined, fullName.trim(), email.trim(), password, confirmPassword, { hp, formMs: Date.now() - formShownAt });
         navigate(redirectTo);
       }
     } catch (err: any) {
@@ -192,6 +196,11 @@ export default function Signup() {
               )}
 
               <form onSubmit={handleEmailSubmit} className="space-y-4">
+                {/* Hidden from people (off-screen, skipped by keyboard and screen readers); bots fill it in. */}
+                <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", top: "auto", width: "1px", height: "1px", overflow: "hidden" }}>
+                  <label htmlFor="hp_field">Leave this field empty</label>
+                  <input id="hp_field" name="hp_field" type="text" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
+                </div>
                 {!inviteInfo && (
                   <div className="space-y-2">
                     <Label htmlFor="agencyName" className="text-sm font-medium text-slate-700">

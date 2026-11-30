@@ -156,7 +156,7 @@ async function incrementWithRedis(key: string, ttlSeconds: number): Promise<numb
   }
 }
 
-async function incrementCounter(key: string, ttlSeconds: number): Promise<number> {
+export async function incrementCounter(key: string, ttlSeconds: number): Promise<number> {
   const viaRedis = await incrementWithRedis(key, ttlSeconds);
   if (viaRedis !== null) return viaRedis;
   return memoryIncrement(key, ttlSeconds);

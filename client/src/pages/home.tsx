@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useAuth } from "@/context/AuthContext";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, apiErrorMessage } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 
 export default function Home() {
@@ -87,7 +87,7 @@ export default function Home() {
     } catch (err: any) {
       toast({
         title: "Unable to Resend",
-        description: err?.message || "Could not resend verification email right now.",
+        description: apiErrorMessage(err, "Could not resend verification email right now."),
         variant: "destructive",
       });
     } finally {
