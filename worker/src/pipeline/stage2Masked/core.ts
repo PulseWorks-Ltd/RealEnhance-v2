@@ -3555,6 +3555,39 @@ export function geminiLineAgrees(geminiLine: number, realLine: number, H: number
   return realLine - geminiLine >= (H * FLOOR_MOVED_RISE_PCT * 0.67) / 100;
 }
 
+// ── Floor texture ───────────────────────────────────────────────────────────
+// Colour alone can't tell grey carpet from a white wall in a grey shadow
+// (Dec 2026, job_810e85aa: Gemini shaded the bottom-left wall beside the bed
+// carpet-grey; both attempts failed as "floor moved"). Carpet has texture, a
+// shadow on paint is smooth. When the real floor is clearly textured, Gemini's
+// "floor" over the real wall must be textured like Gemini's own floor.
+export async function textureMap(img: Buffer, W: number, H: number): Promise<Float32Array> {
+  const g = await sharp(img).removeAlpha().resize(W, H, { fit: "fill" }).greyscale().raw().toBuffer();
+  const gb = await sharp(g, { raw: { width: W, height: H, channels: 1 } }).blur(2).extractChannel(0).raw().toBuffer();
+  const d = Buffer.alloc(W * H);
+  for (let i = 0; i < W * H; i++) d[i] = Math.min(255, Math.abs(g[i] - gb[i]) * 4);
+  const t = await sharp(d, { raw: { width: W, height: H, channels: 1 } }).blur(3).extractChannel(0).raw().toBuffer();
+  return Float32Array.from(t, (v) => v / 4);
+}
+/** Median texture of the real floor (just below the floor line), the real
+ *  wall (a band above it) and the other picture's floor (no furniture). */
+export function floorTextures(line: Int32Array | number[], tO: Float32Array, tS: Float32Array, mk: ArrayLike<number> | null, W: number, H: number) {
+  const fO: number[] = [], wO: number[] = [], fS: number[] = [];
+  const floorBand = Math.round(H * 0.04), bandTop = Math.round(H * 0.07);
+  for (let x = 0; x < W; x += 2) {
+    const f = line[x]; if (f < 0 || f >= H - 3) continue;
+    for (let y = f + 3; y <= Math.min(H - 1, f + floorBand); y += 2) { fO.push(tO[y * W + x]); if (!mk || mk[y * W + x] <= 127) fS.push(tS[y * W + x]); }
+    for (let y = Math.max(0, f - Math.round(bandTop * 2.2)); y <= f - Math.round(bandTop * 1.2); y += 2) if (!mk || mk[y * W + x] <= 127) wO.push(tO[y * W + x]);
+  }
+  const med = (v: number[]) => { v.sort((a, b) => a - b); return v[v.length >> 1] ?? 0; };
+  const floorO = med(fO), wallO = med(wO), floorS = med(fS);
+  const textured = fO.length >= 50 && wO.length >= 50 && floorO >= FLOOR_TEXTURE_MIN && floorO >= wallO * 2;
+  return { floorO: +floorO.toFixed(2), wallO: +wallO.toFixed(2), floorS: +floorS.toFixed(2), textured };
+}
+const FLOOR_TEXTURE_MIN = 1.5;
+// A pixel of Gemini's counts as floor only with at least this share of its floor's texture.
+const FLOOR_TEXTURE_SHARE = Number(process.env.STAGE2_FLOOR_TEXTURE_SHARE || 0.5);
+
 export async function checkFloorMoved(original: Buffer, staged: Buffer, furniture: Uint8Array, w: number, h: number) {
   const W = 800, H = Math.max(8, Math.round((W * h) / w));
   const ob = await sharp(original).removeAlpha().resize(W, H, { fit: "fill" }).png().toBuffer();
@@ -3564,6 +3597,8 @@ export async function checkFloorMoved(original: Buffer, staged: Buffer, furnitur
   const srgb = await sharp(staged).removeAlpha().resize(W, H, { fit: "fill" }).blur(1.2).raw().toBuffer();
   const mk = await sharp(Buffer.from(furniture.map((v) => (v ? 255 : 0))), { raw: { width: w, height: h, channels: 1 } })
     .resize(W, H, { fit: "fill" }).extractChannel(0).raw().toBuffer();
+  const tO = await textureMap(ob, W, H), tS = await textureMap(staged, W, H);
+  const tex = floorTextures(line, tO, tS, mk, W, H);
   const pad = Math.round(H * 0.08), side = Math.round(W * 0.012);
   const bandTop = Math.round(H * 0.07), bandBot = Math.round(H * 0.015), floorBand = Math.round(H * 0.04);
   const px = (b: Buffer, x: number, y: number) => { const i = (y * W + x) * 3; return [b[i], b[i + 1], b[i + 2]]; };
@@ -3602,7 +3637,8 @@ export async function checkFloorMoved(original: Buffer, staged: Buffer, furnitur
     for (let y = Math.min(H - 1, f - 1); y >= Math.max(0, f - Math.round(H * 0.15)); y--) {
       const oc = feat(px(orgb, x, y)), sc = feat(px(srgb, x, y));
       const realWall = dist(oc, floorC) > 12 && dist(oc, wallC) < dist(oc, floorC);
-      const geminiFloor = dist(sc, floorC) < 9 && dist(sc, oc) > 10;
+      const geminiFloor = dist(sc, floorC) < 9 && dist(sc, oc) > 10
+        && (!tex.textured || tS[y * W + x] >= tex.floorS * FLOOR_TEXTURE_SHARE);
       if (!realWall && y > f - bandBot) continue; // the skirting edge itself
       if (realWall && geminiFloor) { rise = f - y; gap = 0; }
       else if (++gap > Math.round(H * 0.012)) break;
@@ -3625,6 +3661,7 @@ export async function checkFloorMoved(original: Buffer, staged: Buffer, furnitur
     checkedColsPct: +((valid / W) * 100).toFixed(1),
     maxRisePct: +((maxRise / H) * 100).toFixed(1),
     ...(best ? { atXPct: [+(((bestEnd - best + 1) / W) * 100).toFixed(0), +(((bestEnd + 1) / W) * 100).toFixed(0)] } : {}),
+    texture: tex,
   };
 }
 
@@ -3654,6 +3691,8 @@ export async function floorOverRealWall(original: Buffer, other: Buffer, furnitu
     ? await sharp(Buffer.from(furniture.map((v) => (v ? 255 : 0))), { raw: { width: w, height: h, channels: 1 } }).resize(W, H, { fit: "fill" }).extractChannel(0).raw().toBuffer()
     : Buffer.alloc(W * H, 0);
   const bandTop = Math.round(H * 0.07), bandBot = Math.round(H * 0.015), floorBand = Math.round(H * 0.04);
+  const tO = await textureMap(ob, W, H), tS = await textureMap(other, W, H);
+  const tex = floorTextures(line, tO, tS, mk, W, H);
   const px = (b: Buffer, x: number, y: number) => { const i = (y * W + x) * 3; return [b[i], b[i + 1], b[i + 2]]; };
   const feat = (c: number[]) => { const s = c[0] + c[1] + c[2] + 1; return [s / 3, (c[0] / s) * 300, (c[2] / s) * 300]; };
   const dist = (a: number[], b: number[]) => Math.hypot((a[0] - b[0]) * 0.5, a[1] - b[1], a[2] - b[2]);
@@ -3693,7 +3732,8 @@ export async function floorOverRealWall(original: Buffer, other: Buffer, furnitu
       const oc = feat(px(orgb, x, y)), sc = feat(px(srgb, x, y));
       const realWall = dist(oc, floorC) > 12 && dist(oc, wallC) < dist(oc, floorC);
       const shade = sc[0] / Math.max(1, floorS[0]);
-      const otherFloor = shade >= 0.45 && shade <= 1.3 && Math.hypot(sc[1] - floorS[1], sc[2] - floorS[2]) < 6 && dist(sc, oc) > 15;
+      const otherFloor = shade >= 0.45 && shade <= 1.3 && Math.hypot(sc[1] - floorS[1], sc[2] - floorS[2]) < 6 && dist(sc, oc) > 15
+        && (!tex.textured || tS[y * W + x] >= tex.floorS * FLOOR_TEXTURE_SHARE); // a smooth shadow on paint isn't carpet
       if (!realWall && y > f - bandBot) continue; // the skirting edge itself
       if (realWall && otherFloor) { top = y; gap = 0; }
       else if (++gap > Math.round(H * 0.012)) break;
@@ -3730,7 +3770,8 @@ export async function floorOverRealWall(original: Buffer, other: Buffer, furnitu
   const mask = new Uint8Array(w * h);
   let n = 0;
   for (let i = 0; i < w * h; i++) if (big[i] > 127) { mask[i] = 1; n++; }
-  return { mask, pctOfImage: +((n / (w * h)) * 100).toFixed(2), maxRisePct: +((maxRise / H) * 100).toFixed(1) };
+  // (a column too small to keep reports no rise)
+  return { mask, pctOfImage: +((n / (w * h)) * 100).toFixed(2), maxRisePct: n ? +((maxRise / H) * 100).toFixed(1) : 0 };
 }
 
 // ---------------------------------------------------------------------------
