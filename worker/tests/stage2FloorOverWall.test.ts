@@ -67,6 +67,23 @@ describe("floor over the real wall", () => {
   }, 60000);
 });
 
+// Dec 2026, job_810e85aa: Gemini shaded the white wall beside the bed (bottom
+// left) carpet-grey. Colour alone read the smooth shadow as carpet, and both
+// attempts failed as "floor moved". Carpet has texture; the shadow doesn't.
+const SHADOW = path.join(__dirname, "../../Test Images/Floor Over Wall Fixtures/job_810e85aa");
+describe("floor checks: a shadow on the wall is not floor (job_810e85aa)", () => {
+  for (const a of [1, 2]) {
+    (fs.existsSync(SHADOW) ? it : it.skip)(`attempt ${a}: the grey shadow beside the bed is not floor`, async () => {
+      const original = fs.readFileSync(path.join(SHADOW, "1_original.jpg"));
+      const staged = fs.readFileSync(path.join(SHADOW, `2_staged_raw_attempt${a}.jpg`));
+      const { width: w = 0, height: h = 0 } = await sharp(original).metadata();
+      const mask = await maskOf(path.join(SHADOW, `3_mask_final_attempt${a}.png`), w, h);
+      expect((await checkFloorMoved(original, staged, mask, w, h)).moved).toBe(false);
+      expect((await floorOverRealWall(original, staged, mask, w, h)).pctOfImage).toBe(0);
+    }, 60000);
+  }
+});
+
 describe("checked blend: an object Gemini's blend invented or removed", () => {
   const { blendHasObjectChange } = require("../src/pipeline/stage2Masked/core");
   it("uses the app-built final when something appeared (job_b44e07ee: 9 patches, a ghost bedside table)", () => {
