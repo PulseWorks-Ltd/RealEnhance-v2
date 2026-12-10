@@ -105,7 +105,8 @@ import { toBase64, siblingOutPath, logImageContentHash } from "./utils/images";
 import { isCancelled } from "./utils/cancel";
 import { getStagingProfile } from "./utils/groups";
 import { publishImage, publishThumbnailVariant, type PublishResult } from "./utils/publish";
-import { createDebugSignedUrl, isDebugImageUrlLoggingEnabled, logBaselineImageUrl, trackDebugUpload, flushDebugUploads, maskedDebugSaver } from "./utils/debugImageUrls";
+import { createDebugSignedUrl, isDebugImageUrlLoggingEnabled, logBaselineImageUrl, trackDebugUpload, flushDebugUploads, maskedDebugSaver, readMaskedDebugText } from "./utils/debugImageUrls";
+import { loadReusablePlan } from "./pipeline/roomBriefReuse";
 import {
   runMaskedStage2Job,
   doorsFromStructuralBaseline,
@@ -7285,6 +7286,29 @@ async function handleEnhanceJob(payload: EnhanceJobPayload) {
         // phantom shadow couldn't be looked into — nothing was saved).
         const retryDebugUpload = maskedStage2DebugUploadEnabled();
         const retryDebugSaver = maskedDebugSaver(payload.jobId);
+        // Keep the original job's furniture plan unless the retry note asks
+        // for layout changes (see roomBriefReuse.ts).
+        let reusedPlan: any = null;
+        {
+          const parentId = String((payload as any).retryParentJobId || "").trim();
+          if (parentId) {
+            try {
+              const parentRec: any = await getJob(parentId).catch(() => null);
+              const decision = await loadReusablePlan({
+                note: (payload as any).retryInstructions,
+                roomType: retryRoomType,
+                stagingStyle: String(payload.options.stagingStyle || "standard_listing"),
+                parentRoomType: parentRec?.payload?.options?.roomType ?? parentRec?.options?.roomType ?? parentRec?.meta?.roomType ?? null,
+                parentStagingStyle: parentRec?.payload?.options?.stagingStyle ?? parentRec?.options?.stagingStyle ?? null,
+                readParentFile: (name) => readMaskedDebugText(parentId, name),
+              });
+              if (decision.reuse) reusedPlan = decision.brief;
+              nLog("[RETRY_PLAN_REUSE]", { jobId: payload.jobId, parentJobId: parentId, reused: decision.reuse, ...(decision.reuse ? { from: decision.from } : { reason: decision.reason }) });
+            } catch (err: any) {
+              nLog("[RETRY_PLAN_REUSE]", { jobId: payload.jobId, parentJobId: parentId, reused: false, reason: `error: ${err?.message || String(err)}` });
+            }
+          }
+        }
         const maskedRetry = await withMemoryPhase("stage2_generation_masked", { stage2BaseStage: stage2OnlyBaseStage, promptMode: stage2OnlyPromptMode, retry: true }, () => runMaskedStage2Job({
           inputPath: basePath,
           roomType: retryRoomType,
@@ -7297,6 +7321,8 @@ async function handleEnhanceJob(payload: EnhanceJobPayload) {
               sceneType: "interior",
               structuralBaseline: input ? remapBaselineForCrop(stage2OnlyStructuralBaseline, input.crop) : stage2OnlyStructuralBaseline,
               roomBriefSkipPrefetch: Boolean(input),
+              // The original plan was made on the full photo, not one with its near-wall strip cut off.
+              reuseRoomBrief: input ? null : reusedPlan,
               stagingStyle: payload.options.stagingStyle || "standard_listing",
               sourceStage: stage2OnlyRouting.sourceStage,
               promptMode: stage2OnlyPromptMode,
