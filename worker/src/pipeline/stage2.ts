@@ -668,6 +668,8 @@ export async function runStage2GenerationAttempt(
     // The picture is the photo without a near-wall strip: don't reuse the
     // room plan made early on the full photo.
     roomBriefSkipPrefetch?: boolean;
+    /** Manual retry: the original job's plan, used instead of making a new one (see roomBriefReuse.ts). */
+    reuseRoomBrief?: RoomBrief | null;
     maxOutputTokens?: number;
     tightenLevel?: TightenLevel;
     legacyStrictPrompt?: boolean;
@@ -1005,13 +1007,16 @@ The camera viewpoint, lens perspective, and framing of the image must remain exa
   let roomBriefUsed: RoomBrief | null = null;
   let roomBriefFallbackReason: string | null = null;
   if (roomBriefEnabled() && resolvedPromptMode === "full" && scene !== "exterior") {
-    const briefRes = await getRoomBriefCached({
-      jobId: opts.jobId,
-      imagePath: basePath,
-      roomType: canonicalRoomType,
-      styleDescription: nanoRoomProgramGuidance.style,
-      skipPrefetch: Boolean(opts.roomBriefSkipPrefetch),
-    });
+    const briefRes = opts.reuseRoomBrief
+      ? { ok: true as const, brief: opts.reuseRoomBrief, issues: [] as string[], usage: [] as any[] }
+      : await getRoomBriefCached({
+          jobId: opts.jobId,
+          imagePath: basePath,
+          roomType: canonicalRoomType,
+          styleDescription: nanoRoomProgramGuidance.style,
+          skipPrefetch: Boolean(opts.roomBriefSkipPrefetch),
+        });
+    if (opts.reuseRoomBrief) console.log("[ROOM_BRIEF_REUSED]", JSON.stringify({ jobId: opts.jobId, attempt: attemptNumber }));
     for (const u of briefRes.usage) {
       console.log("[ROOM_BRIEF_USAGE]", JSON.stringify({ jobId: opts.jobId, ...u }));
     }

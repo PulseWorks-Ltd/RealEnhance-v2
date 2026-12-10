@@ -179,3 +179,27 @@ export async function logBaselineImageUrl(params: {
   await uploadInBackground(params, { baseline: true });
   return { signedUrl: null, key: null };
 }
+
+/**
+ * Read back a small text file a job saved with maskedDebugSaver
+ * (debug-attempts/<job>/masked/<name>). Null when missing or S3 is not set up.
+ */
+export async function readMaskedDebugText(jobId: string, name: string): Promise<string | null> {
+  const bucket = process.env.S3_BUCKET;
+  if (!bucket || !jobId) return null;
+  const region = sanitizeRegion(process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || "us-east-1");
+  const importer: any = new Function("p", "return import(p)");
+  const s3Mod: any = await importer("@aws-sdk/client-s3");
+  const { S3Client, GetObjectCommand } = s3Mod;
+  const clientConfig: any = { region };
+  if (process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY) {
+    clientConfig.credentials = { accessKeyId: process.env.AWS_ACCESS_KEY_ID, secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY };
+  }
+  try {
+    const res = await new S3Client(clientConfig).send(new GetObjectCommand({ Bucket: bucket, Key: `debug-attempts/${jobId}/masked/${name}` }));
+    const text = await res.Body?.transformToString?.("utf-8");
+    return typeof text === "string" && text.length ? text : null;
+  } catch {
+    return null;
+  }
+}
