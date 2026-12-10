@@ -1392,6 +1392,15 @@ export type MaskedJobResult =
 // reason: blocked doorway, reshaped room, structure check or processing
 // failure); if the re-staged result also fails, the caller falls back to the
 // last good output (the Stage 2 input).
+/** How close (% of the photo width, either side) staged furniture must be for a skirting offset to count. */
+export const SKIRTING_NEAR_FURNITURE_PCT = Number(process.env.STAGE2_SKIRTING_NEAR_FURNITURE_PCT || 4);
+/** Is any furniture pixel within SKIRTING_NEAR_FURNITURE_PCT of the run's columns? */
+export function runNearFurniture(r: { x1Pct: number; x2Pct: number }, mask: ArrayLike<number>, w: number, h: number, nearPct = SKIRTING_NEAR_FURNITURE_PCT): boolean {
+  const a = Math.max(0, Math.floor(((r.x1Pct - nearPct) / 100) * w)), b = Math.min(w - 1, Math.ceil(((r.x2Pct + nearPct) / 100) * w));
+  for (let y = 0; y < h; y++) { const row = y * w; for (let x = a; x <= b; x++) if (mask[row + x]) return true; }
+  return false;
+}
+
 /**
  * Skirting runs lying mostly (≥ 60% of their width) within the columns of a
  * kept appliance (widened by 1% of the photo each side).
@@ -1725,6 +1734,18 @@ export async function runMaskedStage2Job(p: {
           // mostly within the fridge's width are left out (as in the floating
           // checks; Nov 2026, job_7f30e13f: the fridge's base read as a floor
           // line 4% too high, both attempts failed).
+          // Only floor lines near staged furniture count. Far from any piece
+          // the real photo is kept anyway, and a misread line there is no
+          // reason to re-stage (Dec 2026, job_b32ccdf1: by the kitchen
+          // cabinets, 25% of the width from the nearest piece, the real
+          // photo's "floor line" was read off a dark streak in the timber
+          // floor, 3.5% below the kickboard; attempt 1 was re-staged).
+          const farRuns = sk.runs.filter((r) => !runNearFurniture(r, layers.solid, w, h));
+          if (farRuns.length) {
+            sk.runs = sk.runs.filter((r) => !farRuns.includes(r));
+            row.skirtingFarFromFurnitureIgnored = farRuns;
+            p.log?.(`[${ctx.name}] skirting off by ${farRuns.map((r) => `${r.dyPct}% at x ${r.x1Pct}-${r.x2Pct}%`).join("; ")} left out — no staged furniture within ${SKIRTING_NEAR_FURNITURE_PCT}% of it`);
+          }
           const applianceRuns = layers.applianceKept ? runsMostlyOverColumns(sk.runs, layers.applianceKept, w, h) : [];
           if (applianceRuns.length) {
             sk.runs = sk.runs.filter((r) => !applianceRuns.includes(r));
