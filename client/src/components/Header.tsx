@@ -55,7 +55,7 @@ export function Header() {
         : "mx-auto max-w-7xl flex items-center justify-between px-4 py-3"}>
         {/* Brand */}
         <a href="/" className="flex items-center gap-2.5">
-          <img src="/Logo-dark-v2.png" alt="RealEnhance" className="h-8 w-auto" />
+          <img src="/Logo-dark-v2.webp" alt="RealEnhance" className="h-8 w-auto" />
         </a>
 
         {showLandingNav && (

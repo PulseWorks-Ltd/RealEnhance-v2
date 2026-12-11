@@ -261,7 +261,7 @@ export default function FaqPage() {
           </p>
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
             <a href="/login">
-              <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 h-12 text-base shadow-lg transition-all rounded-md">
+              <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 h-auto min-h-[3rem] py-3 whitespace-normal text-center sm:h-12 sm:py-0 sm:whitespace-nowrap text-base shadow-lg transition-all rounded-md">
                 Enhance Your Listing Photos — Free
                 <ArrowRight className="ml-2 w-5 h-5" />
               </Button>

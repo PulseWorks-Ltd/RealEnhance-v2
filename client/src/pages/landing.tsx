@@ -33,32 +33,32 @@ export default function Landing() {
       label: 'Sky & Weather Improvement',
       gradient: 'from-sky-500 to-blue-600',
       description: 'Grey, overcast skies replaced with clear, bright conditions that show the property at its best — the exterior itself is never altered.',
-      beforeSrc: '/landing-samples/example-exterior-image-01.jpg',
-      afterSrc: '/landing-samples/example-exterior-image-01-enhanced.jpg',
+      beforeSrc: '/landing-samples/example-exterior-image-01.webp',
+      afterSrc: '/landing-samples/example-exterior-image-01-enhanced.webp',
     },
     {
       type: 'lounge',
       label: 'Lighting & Mood Enhancement',
       gradient: 'from-emerald-500 to-teal-600',
       description: 'Dark, flat rooms become bright, warm, livable spaces. Furniture, layout, and styling are added naturally — without altering the structure of the room.',
-      beforeSrc: '/landing-samples/lounge-example-baseline.png',
-      afterSrc: '/landing-samples/lounge-example-enhanced.jpg',
+      beforeSrc: '/landing-samples/lounge-example-baseline.webp',
+      afterSrc: '/landing-samples/lounge-example-enhanced.webp',
     },
     {
       type: 'messy-living-room',
       label: 'Declutter & Restyle',
       gradient: 'from-orange-500 to-rose-600',
       description: 'Cluttered, lived-in spaces become clean, market-ready rooms. We remove distractions so buyers can clearly see the property’s potential.',
-      beforeSrc: '/landing-samples/messy-living-room.png',
-      afterSrc: '/landing-samples/messy-living-room-enhanced.png',
+      beforeSrc: '/landing-samples/messy-living-room.webp',
+      afterSrc: '/landing-samples/messy-living-room-enhanced.webp',
     },
     {
       type: 'bedroom',
       label: 'Virtual Staging',
       gradient: 'from-blue-500 to-violet-600',
       description: 'From empty room to inviting, buyer-ready space. We add realistic furnishings and styling while preserving the room’s true layout and proportions.',
-      beforeSrc: '/landing-samples/bedroom-example-baseline.png',
-      afterSrc: '/landing-samples/bedroom-example-enhanced.png',
+      beforeSrc: '/landing-samples/bedroom-example-baseline.webp',
+      afterSrc: '/landing-samples/bedroom-example-enhanced.webp',
     },
   ] as const;
 
@@ -172,12 +172,12 @@ export default function Landing() {
     <div className="min-h-screen bg-white font-sans text-slate-600">
 
       {/* 1. HERO SECTION */}
-      <section className="bg-white min-h-[70vh] flex items-center py-12 lg:py-16">
+      <section className="bg-white min-h-[70vh] flex items-center py-12 lg:py-16 overflow-hidden">
         <div className="max-w-[1400px] mx-auto grid grid-cols-1 lg:grid-cols-5 gap-10 items-center w-full px-6">
 
           {/* Left Col (Copy) */}
           <div className="lg:col-span-2 max-w-2xl space-y-8">
-            <h1 className="text-5xl md:text-6xl font-semibold text-slate-900 leading-tight">
+            <h1 className="text-[1.75rem] sm:text-5xl md:text-6xl lg:text-4xl xl:text-5xl font-semibold text-slate-900 leading-tight break-words">
               Professional real estate photos — without risking misrepresentation.
             </h1>
             <p className="text-lg lg:text-xl text-slate-600 leading-relaxed max-w-2xl">
@@ -186,7 +186,7 @@ export default function Landing() {
 
             <div className="flex flex-col sm:flex-row gap-4">
               <a href="/login">
-                <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 h-12 text-base shadow-lg transition-all rounded-md">
+                <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 h-auto min-h-[3rem] py-3 whitespace-normal text-center sm:h-12 sm:py-0 sm:whitespace-nowrap text-base shadow-lg transition-all rounded-md">
                   Enhance Your Listing Photos — Free
                 </Button>
               </a>
@@ -215,8 +215,8 @@ export default function Landing() {
               <div className="h-[420px] p-4 lg:h-[520px] xl:h-[600px]">
                 <ReactCompareSlider
                   className="h-full w-full"
-                  itemOne={<ReactCompareSliderImage src="/landing-samples/example-exterior-image-01.jpg" alt="Example Exterior Image 01 before enhancement" className={landingSliderImageClassName} />}
-                  itemTwo={<ReactCompareSliderImage src="/landing-samples/example-exterior-image-01-enhanced.jpg" alt="Example Exterior Image 01 enhanced result" className={landingSliderImageClassName} />}
+                  itemOne={<ReactCompareSliderImage loading="eager" src="/landing-samples/example-exterior-image-01.webp" alt="Example Exterior Image 01 before enhancement" className={landingSliderImageClassName} />}
+                  itemTwo={<ReactCompareSliderImage loading="eager" src="/landing-samples/example-exterior-image-01-enhanced.webp" alt="Example Exterior Image 01 enhanced result" className={landingSliderImageClassName} />}
                 />
               </div>
               <div className="absolute top-3 left-3 bg-white/80 backdrop-blur px-3 py-1 text-xs font-medium rounded-full shadow-sm pointer-events-none z-10">
@@ -269,8 +269,8 @@ export default function Landing() {
                 <div className="relative h-[36rem] bg-slate-100 p-4">
                   <ReactCompareSlider
                     className="h-full w-full"
-                    itemOne={<ReactCompareSliderImage src={sample.beforeSrc} alt={`${sample.label} before`} className={landingSliderImageClassName} />}
-                    itemTwo={<ReactCompareSliderImage src={sample.afterSrc} alt={`${sample.label} after`} className={landingSliderImageClassName} />}
+                    itemOne={<ReactCompareSliderImage loading="lazy" src={sample.beforeSrc} alt={`${sample.label} before`} className={landingSliderImageClassName} />}
+                    itemTwo={<ReactCompareSliderImage loading="lazy" src={sample.afterSrc} alt={`${sample.label} after`} className={landingSliderImageClassName} />}
                   />
                   <div className="absolute top-3 left-3 bg-white/80 backdrop-blur px-3 py-1 text-xs font-medium rounded-full shadow-sm pointer-events-none z-10">
                     Original
@@ -542,7 +542,7 @@ export default function Landing() {
           </p>
           <div className="flex flex-col items-center gap-4">
             <a href="/login">
-              <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white px-10 h-14 text-lg shadow-xl hover:-translate-y-0.5 transition-all rounded-md">
+              <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white px-10 h-auto min-h-[3.5rem] py-3 whitespace-normal text-center sm:h-14 sm:py-0 sm:whitespace-nowrap text-lg shadow-xl hover:-translate-y-0.5 transition-all rounded-md">
                 Enhance Your Listing Photos — Free
                 <ArrowRight className="ml-2 w-5 h-5" />
               </Button>
