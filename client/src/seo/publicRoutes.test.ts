@@ -6,9 +6,11 @@ import test from "node:test";
 import {
   PUBLIC_ROUTES,
   SITE_ORIGIN,
+  DEFAULT_OG_IMAGE,
   getPublicRoute,
   requirePublicRoute,
   resolvePageMeta,
+  socialMetaTags,
 } from "./publicRoutes";
 
 const EXPECTED_PRERENDERED = ["/", "/examples", "/faq", "/privacy", "/terms"];
@@ -60,7 +62,7 @@ test("resolved metadata uses the www origin and fills defaults", () => {
   assert.equal(faq.canonical, "https://www.realenhance.co.nz/faq");
   assert.equal(faq.ogTitle, faq.title);
   assert.equal(faq.ogDescription, faq.description);
-  assert.ok(faq.ogImage.startsWith(SITE_ORIGIN + "/"));
+  assert.ok(faq.ogImage === null || faq.ogImage.startsWith(SITE_ORIGIN + "/"));
   for (const r of PUBLIC_ROUTES) {
     const m = resolvePageMeta(r);
     assert.ok(m.ogTitle.length <= 90, `${r.path} og title too long`);
@@ -69,7 +71,9 @@ test("resolved metadata uses the www origin and fills defaults", () => {
 
 test("og images point at files that exist in public/", () => {
   for (const r of PUBLIC_ROUTES) {
-    const rel = new URL(resolvePageMeta(r).ogImage).pathname;
+    const img = resolvePageMeta(r).ogImage;
+    if (!img) continue;
+    const rel = new URL(img).pathname;
     assert.ok(statSync(join(process.cwd(), "public", rel)).isFile(), `${r.path} og image missing: ${rel}`);
   }
 });
@@ -106,4 +110,40 @@ test("every usePublicPageMeta call names a configured route, and no page keeps i
   }
   for (const p of used) assert.ok(getPublicRoute(p), `usePublicPageMeta("${p}") has no config`);
   for (const p of EXPECTED_PRERENDERED) assert.ok(used.includes(p), `${p} page does not use the shared config`);
+});
+
+const REQUIRED_SOCIAL = [
+  "og:title",
+  "og:description",
+  "og:url",
+  "og:type",
+  "og:site_name",
+  "twitter:card",
+  "twitter:title",
+  "twitter:description",
+];
+
+test("each public page has a complete, non-duplicated set of social tags", () => {
+  for (const p of EXPECTED_PRERENDERED) {
+    const meta = resolvePageMeta(requirePublicRoute(p));
+    const tags = socialMetaTags(meta);
+    const keys = tags.map((t) => t.key);
+    assert.equal(new Set(keys).size, keys.length, `${p} has duplicate social tags`);
+    for (const k of REQUIRED_SOCIAL) assert.ok(keys.includes(k), `${p} missing ${k}`);
+    const get = (k: string) => tags.find((t) => t.key === k)!.content;
+    assert.equal(get("og:url"), meta.canonical);
+    assert.ok(get("og:url").startsWith("https://www.realenhance.co.nz"));
+    assert.equal(get("og:type"), "website");
+    assert.equal(get("og:site_name"), "RealEnhance");
+    assert.equal(get("twitter:card"), "summary_large_image");
+    assert.equal(get("twitter:title"), get("og:title"));
+    assert.equal(get("twitter:description"), get("og:description"));
+    for (const t of tags) {
+      assert.equal(t.attr, t.key.startsWith("og:") ? "property" : "name", `${t.key} wrong attribute`);
+      assert.ok(t.content.trim().length > 0, `${p} ${t.key} empty`);
+    }
+    // Image tags appear together, only when an approved image is configured.
+    assert.equal(keys.includes("og:image"), DEFAULT_OG_IMAGE !== null || !!requirePublicRoute(p).ogImage);
+    assert.equal(keys.includes("og:image"), keys.includes("twitter:image"));
+  }
 });
