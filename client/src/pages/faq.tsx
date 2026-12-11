@@ -1,11 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { usePageMeta } from "@/hooks/usePageMeta";
-
-const PAGE_TITLE = "FAQ – RealEnhance | Real Estate Photo Enhancement Software New Zealand";
-const PAGE_DESCRIPTION =
-  "Everything New Zealand real estate agents need to know about RealEnhance — how it works, REA compliance, pricing, and more.";
+import { usePublicPageMeta } from "@/hooks/usePageMeta";
 
 type FaqAnswer = {
   intro?: string;
@@ -213,7 +209,7 @@ function FaqAccordionItem({
 }
 
 export default function FaqPage() {
-  usePageMeta(PAGE_TITLE, PAGE_DESCRIPTION, "/faq");
+  usePublicPageMeta("/faq");
   // Single item open at a time, per spec's stated preference.
   const [openIndex, setOpenIndex] = useState<number | null>(0);
   const schema = useMemo(() => buildFaqSchema(FAQ_ITEMS), []);

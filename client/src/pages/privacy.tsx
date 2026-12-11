@@ -1,11 +1,7 @@
-import { usePageMeta } from "@/hooks/usePageMeta";
-
-const PAGE_TITLE = "Privacy Policy – RealEnhance";
-const PAGE_DESCRIPTION =
-  "How RealEnhance collects, uses and protects your information and the listing photos you upload.";
+import { usePublicPageMeta } from "@/hooks/usePageMeta";
 
 export default function PrivacyPage() {
-  usePageMeta(PAGE_TITLE, PAGE_DESCRIPTION, "/privacy");
+  usePublicPageMeta("/privacy");
   return (
     <div className="bg-slate-50">
       <div className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
