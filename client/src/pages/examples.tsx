@@ -1,11 +1,7 @@
 import { ReactCompareSlider, ReactCompareSliderImage } from "react-compare-slider";
 import { ArrowRight, CloudSun, Sun, Trash2, Sofa, Crop } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { usePageMeta } from "@/hooks/usePageMeta";
-
-const PAGE_TITLE = "Real Before & After Examples – RealEnhance | Real Estate Photo Enhancement Software";
-const PAGE_DESCRIPTION =
-  "See real before-and-after examples of RealEnhance in action — sky replacement, lighting and quality, decluttering, and virtual staging — all while preserving the true structure of the property.";
+import { usePublicPageMeta } from "@/hooks/usePageMeta";
 
 const sliderImageClassName = "h-full w-full object-contain object-center";
 
@@ -198,7 +194,7 @@ function BeforeAfterPair({ pair, eager }: { pair: ExamplePair; eager?: boolean }
 }
 
 export default function ExamplesPage() {
-  usePageMeta(PAGE_TITLE, PAGE_DESCRIPTION, "/examples");
+  usePublicPageMeta("/examples");
 
   return (
     <div className="min-h-screen bg-white font-sans text-slate-600">

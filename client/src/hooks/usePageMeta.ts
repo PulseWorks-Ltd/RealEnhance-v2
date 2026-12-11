@@ -1,7 +1,7 @@
 import { useEffect } from "react";
+import { SITE_ORIGIN, requirePublicRoute } from "@/seo/publicRoutes";
 
-/** The one public address search engines should list pages under. */
-export const SITE_ORIGIN = "https://www.realenhance.co.nz";
+export { SITE_ORIGIN };
 
 /**
  * Sets this page's <title>, meta description and (when `path` is given) its
@@ -48,4 +48,14 @@ export function usePageMeta(title: string, description: string, path?: string) {
       }
     };
   }, [title, description, path]);
+}
+
+/**
+ * Sets title, description and canonical for a public page from the shared
+ * route configuration (src/seo/publicRoutes.ts), so the browser and the build
+ * read the same values.
+ */
+export function usePublicPageMeta(path: string) {
+  const route = requirePublicRoute(path);
+  usePageMeta(route.title, route.description, route.path);
 }
