@@ -18,8 +18,13 @@ import ExamplesPage from "@/pages/examples";
 import FaqPage from "@/pages/faq";
 import PrivacyPage from "@/pages/privacy";
 import TermsPage from "@/pages/terms";
+import NotFound from "@/pages/not-found";
 import { PUBLIC_ROUTES, type PublicRouteMeta } from "@/seo/publicRoutes";
-import { injectPage } from "@/seo/headTags";
+import { APP_ROUTE_PATHS } from "@/seo/appRoutes";
+import { injectNotFound, injectPage } from "@/seo/headTags";
+
+/** App (non-public) routes, written into the build manifest for server.js. */
+export const appRoutePaths = (): string[] => [...APP_ROUTE_PATHS];
 
 const PAGES: Record<string, React.ComponentType> = {
   "/": Landing,
@@ -41,15 +46,19 @@ export function prerenderRoutes(): PublicRouteMeta[] {
 export function renderPage(path: string): string {
   const Page = PAGES[path];
   if (!Page) throw new Error(`No page component for ${path}`);
+  return renderInLayout(path, path, Page);
+}
+
+function renderInLayout(location: string, routePath: string, Page: React.ComponentType): string {
   const queryClient = new QueryClient();
   return renderToString(
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <StaticRouter location={path}>
+          <StaticRouter location={location}>
             <Routes>
               <Route element={<PublicLayout />}>
-                <Route path={path} element={<Page />} />
+                <Route path={routePath} element={<Page />} />
               </Route>
             </Routes>
           </StaticRouter>
@@ -62,4 +71,12 @@ export function renderPage(path: string): string {
 /** Full HTML document for one page, built from the client's index.html. */
 export function renderDocument(template: string, route: PublicRouteMeta): string {
   return injectPage(template, route, renderPage(route.path));
+}
+
+/**
+ * The 404 document: the app's existing not-found page inside the public
+ * layout, rendered for an unknown address (as the browser app would show it).
+ */
+export function renderNotFoundDocument(template: string): string {
+  return injectNotFound(template, renderInLayout("/page-not-found", "*", NotFound));
 }

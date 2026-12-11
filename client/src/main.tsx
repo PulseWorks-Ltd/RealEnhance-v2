@@ -66,8 +66,9 @@ const queryClient = new QueryClient({
 // the head starts exactly as it does for any other page; each page's
 // usePageMeta hooks then set their own values as usual (no duplicates, and
 // nothing stale left behind after navigating to another page).
+const isReadyMadePublicPage = !!document.head.querySelector(`link[rel="canonical"][${PRERENDER_ATTR}]`);
 document.head.querySelectorAll(`[${PRERENDER_ATTR}]`).forEach((el) => el.remove());
-if (document.getElementById('root')?.hasChildNodes()) {
+if (isReadyMadePublicPage) {
   const home = requirePublicRoute('/');
   document.title = home.title;
   document.querySelector('meta[name="description"]')?.setAttribute('content', home.description);

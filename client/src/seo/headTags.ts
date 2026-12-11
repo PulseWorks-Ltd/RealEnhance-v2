@@ -52,3 +52,28 @@ export function injectPage(template: string, route: PublicRouteMeta, appHtml: st
   }
   return html;
 }
+
+/** Title used on the "page not found" response. */
+export const NOT_FOUND_TITLE = "Page not found | RealEnhance";
+
+/**
+ * The 404 page: the not-found markup in the built index.html, with a
+ * not-found title and a noindex tag (no canonical or social tags).
+ */
+export function injectNotFound(template: string, appHtml: string): string {
+  const steps: Array<[RegExp, (match: string) => string, string]> = [
+    [/<title>[\s\S]*?<\/title>/, () => `<title>${escapeHtml(NOT_FOUND_TITLE)}</title>`, "<title>"],
+    [
+      /<meta name="description" content="[^"]*" \/>/,
+      (m) => `${m}\n    <meta name="robots" content="noindex" ${PRERENDER_ATTR} />`,
+      "meta description",
+    ],
+    [/<div id="root"><\/div>/, () => `<div id="root">${appHtml}</div>`, '<div id="root">'],
+  ];
+  let html = template;
+  for (const [pattern, replacement, label] of steps) {
+    if (!pattern.test(html)) throw new Error(`index.html template is missing ${label}`);
+    html = html.replace(pattern, replacement);
+  }
+  return html;
+}

@@ -1,4 +1,5 @@
-// Simple Express server to serve the built Vite app with SPA fallback
+// Express server for the built Vite app: ready-made public pages, the app
+// shell for the app's own routes, and real 404s for unknown URLs.
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -41,34 +42,82 @@ app.use((req, res, next) => {
 });
 
 // ============================================================================
-// READY-MADE PUBLIC PAGES
+// ROUTING: READY-MADE PAGES, APP ROUTES AND REAL 404s
 // ============================================================================
-// The build (scripts/prerender.mjs) writes ready-made HTML for the public
-// marketing pages and a manifest mapping each URL to its file. Those exact
-// URLs get their own page; everything else is served as before. If the
-// manifest is missing (e.g. built with PRERENDER=off) nothing changes.
-const prerenderDir = path.join(__dirname, 'dist', 'prerendered');
-let prerenderedPages = {};
+// The build (scripts/prerender.mjs) writes dist/prerendered/manifest.json:
+//   pages     - public URL -> ready-made HTML file (indexable)
+//   appRoutes - every other URL the browser app handles (src/seo/appRoutes.ts);
+//               served the app shell with "X-Robots-Tag: noindex"
+//   notFound  - the 404 page, sent with status 404 for anything else
+// Trailing-slash or different-case versions of a known URL (e.g. /faq/ or
+// /FAQ) are permanently redirected to the exact URL, query string kept.
+// If the manifest is missing (e.g. built with PRERENDER=off) the server
+// behaves exactly as it did before: the app shell for every URL.
+const distDir = path.join(__dirname, 'dist');
+const prerenderDir = path.join(distDir, 'prerendered');
+let manifest = null;
 try {
-  prerenderedPages = JSON.parse(fs.readFileSync(path.join(prerenderDir, 'manifest.json'), 'utf8'));
-  console.log(`Ready-made public pages: ${Object.keys(prerenderedPages).join(', ')}`);
-} catch {
-  console.log('No ready-made public pages found; serving the app shell for all pages.');
+  manifest = JSON.parse(fs.readFileSync(path.join(prerenderDir, 'manifest.json'), 'utf8'));
+  if (!manifest || typeof manifest.pages !== 'object' || !Array.isArray(manifest.appRoutes) || !manifest.notFound) {
+    throw new Error('unexpected manifest format');
+  }
+  console.log(`Ready-made public pages: ${Object.keys(manifest.pages).join(', ')}`);
+  console.log(`App routes (noindex): ${manifest.appRoutes.length}; unknown URLs return 404`);
+} catch (err) {
+  manifest = null;
+  console.log(`No ready-made pages manifest (${err.message}); serving the app shell for all pages.`);
 }
 
-app.get('*', (req, res, next) => {
-  const file = Object.prototype.hasOwnProperty.call(prerenderedPages, req.path)
-    ? prerenderedPages[req.path]
-    : null;
-  if (!file) return next();
+const pageFiles = manifest ? manifest.pages : {};
+const appRoutes = new Set(manifest ? manifest.appRoutes : []);
+const knownPaths = new Map(
+  [...Object.keys(pageFiles), ...appRoutes].map((p) => [p.toLowerCase(), p]),
+);
+
+function setNoCache(res) {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Expires', '0');
-  res.sendFile(path.join(prerenderDir, file));
-});
+}
 
-// The build-time files themselves are not public URLs.
-app.use('/prerendered', (_req, res) => res.status(404).end());
+function sendNotFound(res) {
+  setNoCache(res);
+  res.setHeader('X-Robots-Tag', 'noindex');
+  res.status(404).sendFile(path.join(prerenderDir, manifest.notFound));
+}
+
+if (manifest) {
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const urlPath = req.path;
+
+    if (Object.prototype.hasOwnProperty.call(pageFiles, urlPath)) {
+      setNoCache(res);
+      return res.sendFile(path.join(prerenderDir, pageFiles[urlPath]));
+    }
+
+    if (appRoutes.has(urlPath)) {
+      setNoCache(res);
+      res.setHeader('X-Robots-Tag', 'noindex');
+      return res.sendFile(path.join(distDir, 'index.html'));
+    }
+
+    // The raw app shell file is reachable as /index.html; keep it out of search.
+    if (urlPath === '/index.html') res.setHeader('X-Robots-Tag', 'noindex');
+
+    const trimmed = urlPath.length > 1 ? urlPath.replace(/\/+$/, '') || '/' : urlPath;
+    const canonical = knownPaths.get(trimmed.toLowerCase());
+    if (canonical && canonical !== urlPath) {
+      const q = req.originalUrl.indexOf('?');
+      return res.redirect(301, canonical + (q >= 0 ? req.originalUrl.slice(q) : ''));
+    }
+
+    next();
+  });
+
+  // The build-time files themselves are not public URLs.
+  app.use('/prerendered', (_req, res) => sendNotFound(res));
+}
 
 // Serve static files from the dist directory
 app.use(express.static(path.join(__dirname, 'dist')));
@@ -77,13 +126,12 @@ app.get('/health', (_req, res) => {
   res.status(200).json({ ok: true, service: 'client' });
 });
 
-// SPA fallback - serve index.html for all non-file routes
+// Anything not matched above. With the build manifest: a real 404 page.
+// Without it (PRERENDER=off build): the previous behaviour, the app shell.
 app.get('*', (req, res) => {
-  // Ensure index.html is never cached
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-  res.setHeader('Pragma', 'no-cache');
-  res.setHeader('Expires', '0');
-  res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+  if (manifest) return sendNotFound(res);
+  setNoCache(res);
+  res.sendFile(path.join(distDir, 'index.html'));
 });
 
 const server = app.listen(PORT, '0.0.0.0', () => {
