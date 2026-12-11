@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildHeadParts, escapeHtml, injectPage, PRERENDER_ATTR } from "./headTags";
+import { buildHeadParts, escapeHtml, injectNotFound, injectPage, NOT_FOUND_TITLE, PRERENDER_ATTR } from "./headTags";
 import { requirePublicRoute } from "./publicRoutes";
 
 const TEMPLATE = `<!DOCTYPE html><html><head>
@@ -38,4 +38,14 @@ test("a template without the expected spots fails loudly", () => {
 test("every head tag is marked so the browser app can tidy it up", () => {
   const { extraTags } = buildHeadParts(requirePublicRoute("/"));
   for (const line of extraTags.split("\n")) assert.ok(line.includes(PRERENDER_ATTR), line);
+});
+
+test("injectNotFound writes a not-found title, a noindex tag and no canonical or social tags", () => {
+  const html = injectNotFound(TEMPLATE, "<main><h1>404 Page Not Found</h1></main>");
+  assert.ok(html.includes(`<title>${NOT_FOUND_TITLE}</title>`));
+  assert.ok(html.includes(`<meta name="robots" content="noindex" ${PRERENDER_ATTR} />`));
+  assert.ok(!html.includes('rel="canonical"'));
+  assert.ok(!html.includes("og:"));
+  assert.ok(html.includes('<div id="root"><main><h1>404 Page Not Found</h1></main></div>'));
+  assert.throws(() => injectNotFound("<html></html>", "x"), /missing/);
 });

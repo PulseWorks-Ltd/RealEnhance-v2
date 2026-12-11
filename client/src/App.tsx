@@ -16,6 +16,8 @@ import TermsPage from "@/pages/terms";
 import PrivacyPage from "@/pages/privacy";
 import FaqPage from "@/pages/faq";
 import ExamplesPage from "@/pages/examples";
+// Also eager: the server's 404 response is this page as ready-made HTML.
+import NotFound from "@/pages/not-found";
 
 // Helper to create retry-enabled lazy imports
 function lazyWithRetry(componentImport: () => Promise<any>) {
@@ -56,7 +58,6 @@ const ChangePassword = lazyWithRetry(() => import("@/pages/change-password"));
 const ProfileSettings = lazyWithRetry(() => import("@/pages/settings/profile"));
 const SecuritySettings = lazyWithRetry(() => import("@/pages/settings/security"));
 const BillingSettings = lazyWithRetry(() => import("@/pages/agency"));
-const NotFound       = lazyWithRetry(() => import("@/pages/not-found"));
 const StartTrial     = lazyWithRetry(() => import("@/pages/start-trial"));
 const AdminDashboard = lazyWithRetry(() => import("@/pages/admin"));
 const AdminReview = lazyWithRetry(() => import("@/pages/admin-review"));

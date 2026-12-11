@@ -99,8 +99,8 @@ export const PUBLIC_ROUTES: readonly PublicRouteMeta[] = [
     inSitemap: true,
   },
   // Account pages: metadata lives here so it is in one place, but they are
-  // not prerendered. Their robots value is recorded now and applied when the
-  // server routing milestone (1C) is approved; until then behaviour is unchanged.
+  // not prerendered. They are "noindex": the server sends them with an
+  // X-Robots-Tag: noindex header (see server.js and appRoutes.ts).
   {
     path: "/login",
     title: "Log In | RealEnhance",
@@ -115,9 +115,9 @@ export const PUBLIC_ROUTES: readonly PublicRouteMeta[] = [
     title: "Start Free | RealEnhance Real Estate Photo Enhancement NZ",
     description:
       "Create your RealEnhance account to enhance, declutter and virtually stage your listing photos. No credit card required.",
-    robots: "index,follow",
+    robots: "noindex,follow",
     prerender: false,
-    inSitemap: true,
+    inSitemap: false,
   },
 ];
 

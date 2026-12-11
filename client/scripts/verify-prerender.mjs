@@ -1,5 +1,5 @@
-// Checks the built site as a search engine sees it: raw HTML over HTTP, no
-// JavaScript. Usage: build first, then `node scripts/verify-prerender.mjs`.
+// Checks the built site as a search engine sees it: raw HTML and status
+// codes over HTTP, no JavaScript. Usage: build first, then `node scripts/verify-prerender.mjs`.
 // Starts server.js on a spare port, runs the checks, then stops it.
 import { spawn } from "node:child_process";
 import path from "node:path";
@@ -57,11 +57,56 @@ try {
   }
   const img = await fetch(`${base}/og/realenhance-share-1200x630.jpg`);
   check(img.status === 200 && img.headers.get("content-type") === "image/jpeg", `social image status ${img.status}`);
-  for (const p of ["/login", "/signup", "/home", "/settings/billing"]) {
+  for (const p of Object.keys(PAGES)) {
     const res = await fetch(base + p);
-    const html = await res.text();
-    check(res.status === 200 && /<div id="root"><\/div>/.test(html), `${p} still served as the app shell (${res.status})`);
+    check(res.headers.get("x-robots-tag") === null, `${p} has no X-Robots-Tag (indexable)`);
+    check((res.headers.get("content-type") || "").startsWith("text/html"), `${p} content-type ${res.headers.get("content-type")}`);
+    check(/<meta name="robots" content="index,follow"/.test(await res.text()), `${p} robots meta index,follow`);
   }
+
+  // App routes: the app shell, status 200, noindex header.
+  const APP = [
+    "/login", "/signup", "/start-trial", "/accept-invite", "/auth/complete", "/forgot-password",
+    "/reset-password", "/verify-email", "/agency", "/settings/billing", "/billing", "/admin",
+    "/admin/review", "/home", "/upload", "/processing", "/change-password", "/settings/profile",
+    "/settings/security", "/editor", "/results", "/my-photos", "/region-edit", "/enhanced-history",
+    "/dashboard", "/verify-email?token=abc", "/agency?subscription=success",
+  ];
+  for (const p of APP) {
+    const res = await fetch(base + p, { redirect: "manual" });
+    const html = await res.text();
+    check(
+      res.status === 200 && /<div id="root"><\/div>/.test(html) && res.headers.get("x-robots-tag") === "noindex",
+      `${p} app shell ${res.status}, X-Robots-Tag: ${res.headers.get("x-robots-tag")}`,
+    );
+  }
+
+  // Unknown URLs: real 404 with the not-found page, noindex.
+  for (const p of ["/this-page-does-not-exist", "/random-test-url", "/examples/not-a-real-page", "/login/extra", "/prerendered/home.html", "/index.php", "/assets/missing-abc12345.js"]) {
+    const res = await fetch(base + p, { redirect: "manual" });
+    const html = await res.text();
+    check(
+      res.status === 404 && res.headers.get("x-robots-tag") === "noindex" && /<h1[^>]*>Page not found<\/h1>/.test(html) && /This page doesn&#x27;t exist or may have moved\./.test(html) && /<a href="\/"[^>]*>Go to homepage<\/a>/.test(html)
+        && !/rel="canonical"/.test(html) && /<title>Page not found \| RealEnhance<\/title>/.test(html),
+      `${p} -> ${res.status}, X-Robots-Tag: ${res.headers.get("x-robots-tag")}, not-found page`,
+    );
+  }
+
+  // Trailing slash / letter case: permanent redirect to the exact URL, query kept.
+  for (const [from, to] of [["/faq/", "/faq"], ["/FAQ", "/faq"], ["/Examples/", "/examples"], ["/login/", "/login"], ["/verify-email/?token=x", "/verify-email?token=x"], ["/SETTINGS/Billing", "/settings/billing"]]) {
+    const res = await fetch(base + from, { redirect: "manual" });
+    check(res.status === 301 && res.headers.get("location") === to, `${from} -> ${res.status} ${res.headers.get("location")}`);
+  }
+
+  // Files and the health check are unaffected.
+  for (const [p, type] of [["/robots.txt", "text/plain"], ["/sitemap.xml", "application/xml"], ["/favicon.png", "image/png"], ["/health", "application/json"]]) {
+    const res = await fetch(base + p);
+    check(res.status === 200 && (res.headers.get("content-type") || "").startsWith(type), `${p} ${res.status} ${res.headers.get("content-type")}`);
+  }
+  const shell = await fetch(base + "/index.html");
+  check(shell.status === 200 && shell.headers.get("x-robots-tag") === "noindex", `/index.html ${shell.status} X-Robots-Tag: ${shell.headers.get("x-robots-tag")}`);
+  const sitemap = await (await fetch(base + "/sitemap.xml")).text();
+  check(!sitemap.includes("/signup"), "sitemap does not list /signup (noindex)");
 } finally {
   server.kill();
 }
