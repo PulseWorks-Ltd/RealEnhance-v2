@@ -16,10 +16,17 @@ export const SITE_ORIGIN = "https://www.realenhance.co.nz";
 export const SITE_NAME = "RealEnhance";
 
 /**
- * Interim social-sharing image (an existing published example). A purpose-made
- * 1200x630 image is planned for the image/social milestones.
+ * Shared social-sharing image (site-relative path), or null while no approved
+ * 1200x630 branded image exists. While null, og:image / twitter:image are
+ * omitted rather than pointing at an unsuitable picture.
  */
-export const DEFAULT_OG_IMAGE = "/landing-samples/lounge-example-enhanced.jpg";
+export const DEFAULT_OG_IMAGE: string | null = "/og/realenhance-share-1200x630.jpg";
+
+/** Open Graph object type used for every public page. */
+export const OG_TYPE = "website";
+
+/** Twitter/X card style for every public page. */
+export const TWITTER_CARD = "summary_large_image";
 
 export type RobotsSetting = "index,follow" | "noindex,follow";
 
@@ -136,7 +143,8 @@ export interface ResolvedPageMeta {
   canonical: string;
   ogTitle: string;
   ogDescription: string;
-  ogImage: string;
+  /** Absolute image URL, or null when no approved image is configured. */
+  ogImage: string | null;
   ogUrl: string;
   robots: RobotsSetting;
 }
@@ -149,8 +157,42 @@ export function resolvePageMeta(route: PublicRouteMeta): ResolvedPageMeta {
     canonical,
     ogTitle: route.ogTitle ?? route.title,
     ogDescription: route.ogDescription ?? route.description,
-    ogImage: SITE_ORIGIN + (route.ogImage ?? DEFAULT_OG_IMAGE),
+    ogImage: (() => {
+      const img = route.ogImage ?? DEFAULT_OG_IMAGE;
+      return img ? SITE_ORIGIN + img : null;
+    })(),
     ogUrl: canonical,
     robots: route.robots,
   };
+}
+
+/** One social <meta> tag: Open Graph uses `property=`, Twitter/X uses `name=`. */
+export interface SocialMetaTag {
+  attr: "property" | "name";
+  key: string;
+  content: string;
+}
+
+/**
+ * The Open Graph and Twitter/X tags for a page, in one list so the browser
+ * and the build-time renderer emit exactly the same set.
+ */
+export function socialMetaTags(meta: ResolvedPageMeta): SocialMetaTag[] {
+  const tags: SocialMetaTag[] = [
+    { attr: "property", key: "og:title", content: meta.ogTitle },
+    { attr: "property", key: "og:description", content: meta.ogDescription },
+    { attr: "property", key: "og:url", content: meta.ogUrl },
+    { attr: "property", key: "og:type", content: OG_TYPE },
+    { attr: "property", key: "og:site_name", content: SITE_NAME },
+    { attr: "name", key: "twitter:card", content: TWITTER_CARD },
+    { attr: "name", key: "twitter:title", content: meta.ogTitle },
+    { attr: "name", key: "twitter:description", content: meta.ogDescription },
+  ];
+  if (meta.ogImage) {
+    tags.push(
+      { attr: "property", key: "og:image", content: meta.ogImage },
+      { attr: "name", key: "twitter:image", content: meta.ogImage },
+    );
+  }
+  return tags;
 }

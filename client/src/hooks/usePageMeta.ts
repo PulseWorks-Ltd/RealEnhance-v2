@@ -1,5 +1,11 @@
 import { useEffect } from "react";
-import { SITE_ORIGIN, requirePublicRoute } from "@/seo/publicRoutes";
+import {
+  SITE_ORIGIN,
+  requirePublicRoute,
+  resolvePageMeta,
+  socialMetaTags,
+  type SocialMetaTag,
+} from "@/seo/publicRoutes";
 
 export { SITE_ORIGIN };
 
@@ -58,4 +64,39 @@ export function usePageMeta(title: string, description: string, path?: string) {
 export function usePublicPageMeta(path: string) {
   const route = requirePublicRoute(path);
   usePageMeta(route.title, route.description, route.path);
+  // Social tags only for the public marketing pages (those built as
+  // ready-made HTML); account pages such as /login and /signup are unchanged.
+  useSocialMeta(route.prerender ? path : null);
+}
+
+/**
+ * Adds or updates this page's Open Graph / Twitter tags while mounted and
+ * restores the previous state on unmount. Existing tags with the same key are
+ * updated in place, never duplicated.
+ */
+function useSocialMeta(path: string | null) {
+  useEffect(() => {
+    if (!path) return;
+    const tags: SocialMetaTag[] = socialMetaTags(resolvePageMeta(requirePublicRoute(path)));
+    const undo: Array<() => void> = [];
+    for (const tag of tags) {
+      const selector = `meta[${tag.attr}="${tag.key}"]`;
+      const existing = document.head.querySelector(selector);
+      if (existing) {
+        const previous = existing.getAttribute("content");
+        existing.setAttribute("content", tag.content);
+        undo.push(() => {
+          if (previous === null) existing.removeAttribute("content");
+          else existing.setAttribute("content", previous);
+        });
+      } else {
+        const el = document.createElement("meta");
+        el.setAttribute(tag.attr, tag.key);
+        el.setAttribute("content", tag.content);
+        document.head.appendChild(el);
+        undo.push(() => el.remove());
+      }
+    }
+    return () => undo.forEach((fn) => fn());
+  }, [path]);
 }
