@@ -3,6 +3,12 @@ import passport from "passport";
 import { Strategy as GoogleStrategy, type StrategyOptions } from "passport-google-oauth20";
 import { upsertUserFromGoogle, getUserByEmail, updateUser } from "../services/users.js";
 import { getDisplayName } from "@realenhance/shared/users.js";
+import {
+  POPUP_COMPLETE_SCRIPT,
+  POPUP_COMPLETE_SCRIPT_PATH,
+  allowPopupOpener,
+  renderPopupCompleteHtml,
+} from "./googlePopupComplete.js";
 // Seat limits removed - unlimited users per agency
 
 /** Resolve public base URL safely (prod vs local) */
@@ -158,9 +164,21 @@ export function attachGoogleAuth(app: Express) {
     return;
   }
 
+  // Script for the "Signed in" popup page (kept out of the HTML so the
+  // existing Content-Security-Policy, script-src 'self', still applies).
+  app.get(POPUP_COMPLETE_SCRIPT_PATH, (_req: Request, res: Response) => {
+    res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache");
+    res.send(POPUP_COMPLETE_SCRIPT);
+  });
+
   // Step 1: start Google OAuth
   app.get(
     "/auth/google",
+    (_req: Request, res: Response, next: NextFunction) => {
+      allowPopupOpener(res);
+      next();
+    },
     passport.authenticate("google", {
       scope: ["profile", "email"],
       // Force account picker and explicit consent even if Google has an active session
@@ -232,39 +250,10 @@ export function attachGoogleAuth(app: Express) {
       const client = clientOrigins[0] || "http://localhost:3000";
       const toClient = new URL("/auth/complete", client).toString();
 
-      // Return a small page that notifies opener and then closes; fallback redirects if close is blocked
-      const html = `<!doctype html>
-<html lang="en">
-  <meta charset="utf-8" />
-  <title>Signed in</title>
-  <body>
-    <p>Signed in. You can close this window.</p>
-    <script>
-      (function() {
-        function tryClose() {
-          try { window.close(); } catch (e) {}
-          try {
-            const selfWin = window.open("", "_self");
-            if (selfWin) selfWin.close();
-          } catch (e) {}
-        }
-        try {
-          if (window.opener && typeof window.opener.postMessage === "function") {
-            window.opener.postMessage({ type: "auth:success" }, ${JSON.stringify(client)});
-          }
-        } catch (e) {}
-        tryClose();
-        const interval = setInterval(tryClose, 150);
-        setTimeout(function() {
-          clearInterval(interval);
-          tryClose();
-          try { if (!window.closed) window.location.replace(${JSON.stringify(toClient)}); } catch (e) {}
-        }, 900);
-      })();
-    </script>
-  </body>
-</html>`;
-
+      // Small page that notifies the opener and then closes; falls back to a
+      // redirect if closing is blocked. See googlePopupComplete.ts.
+      const html = renderPopupCompleteHtml(client, toClient);
+      allowPopupOpener(res);
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.send(html);
     }
