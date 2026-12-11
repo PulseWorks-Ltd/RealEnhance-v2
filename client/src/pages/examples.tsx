@@ -35,8 +35,8 @@ const CATEGORIES: Category[] = [
       {
         id: "exterior-01",
         label: "Exterior — grey sky to clear sky",
-        beforeSrc: "/landing-samples/example-exterior-image-01.jpg",
-        afterSrc: "/landing-samples/example-exterior-image-01-enhanced.jpg",
+        beforeSrc: "/landing-samples/example-exterior-image-01.webp",
+        afterSrc: "/landing-samples/example-exterior-image-01-enhanced.webp",
         beforeAlt: "Baseline exterior real estate photo with a flat, overcast sky",
         afterAlt: "Same exterior photo after RealEnhance replaces the overcast sky with clear conditions and balances exposure",
         bullets: [
@@ -57,8 +57,8 @@ const CATEGORIES: Category[] = [
       {
         id: "lounge",
         label: "Living room — dark and flat to bright and inviting",
-        beforeSrc: "/landing-samples/lounge-example-baseline.png",
-        afterSrc: "/landing-samples/lounge-example-enhanced.jpg",
+        beforeSrc: "/landing-samples/lounge-example-baseline.webp",
+        afterSrc: "/landing-samples/lounge-example-enhanced.webp",
         beforeAlt: "Baseline living room photo with dim, flat lighting",
         afterAlt: "Same living room after RealEnhance brightens the lighting, improves colour and adds realistic staging",
         bullets: [
@@ -79,8 +79,8 @@ const CATEGORIES: Category[] = [
       {
         id: "kaipuke-kitchen",
         label: "Kitchen island — cluttered counter to market-ready",
-        beforeSrc: "/landing-samples/kaipuke-declutter-baseline.jpg",
-        afterSrc: "/landing-samples/kaipuke-declutter-enhanced.jpg",
+        beforeSrc: "/landing-samples/kaipuke-declutter-baseline.webp",
+        afterSrc: "/landing-samples/kaipuke-declutter-enhanced.webp",
         beforeAlt: "Baseline kitchen photo with a cluttered island bench covered in dishes, bottles and everyday items",
         afterAlt: "Same kitchen after RealEnhance clears the island bench and brightens the overall photo",
         bullets: [
@@ -92,8 +92,8 @@ const CATEGORIES: Category[] = [
       {
         id: "messy-living",
         label: "Living room — cluttered to clean and market-ready",
-        beforeSrc: "/landing-samples/messy-living-room.png",
-        afterSrc: "/landing-samples/messy-living-room-enhanced.png",
+        beforeSrc: "/landing-samples/messy-living-room.webp",
+        afterSrc: "/landing-samples/messy-living-room-enhanced.webp",
         beforeAlt: "Baseline living room photo cluttered with everyday objects and loose items",
         afterAlt: "Same living room after RealEnhance removes clutter and distractions",
         bullets: [
@@ -114,8 +114,8 @@ const CATEGORIES: Category[] = [
       {
         id: "bedroom-1",
         label: "Bedroom — empty to furnished",
-        beforeSrc: "/landing-samples/bedroom-example-baseline.png",
-        afterSrc: "/landing-samples/bedroom-example-enhanced.png",
+        beforeSrc: "/landing-samples/bedroom-example-baseline.webp",
+        afterSrc: "/landing-samples/bedroom-example-enhanced.webp",
         beforeAlt: "Baseline empty bedroom photo with no furniture",
         afterAlt: "Same bedroom after RealEnhance adds realistic furniture and styling",
         bullets: [
@@ -127,8 +127,8 @@ const CATEGORIES: Category[] = [
       {
         id: "openplan",
         label: "Open-plan living, dining & kitchen — empty to furnished",
-        beforeSrc: "/landing-samples/openplan-staging-baseline.jpg",
-        afterSrc: "/landing-samples/openplan-staging-enhanced.jpg",
+        beforeSrc: "/landing-samples/openplan-staging-baseline.webp",
+        afterSrc: "/landing-samples/openplan-staging-enhanced.webp",
         beforeAlt: "Baseline empty open-plan living, dining and kitchen area",
         afterAlt: "Same open-plan space after RealEnhance adds a sofa, armchair, dining table and styling",
         bullets: [
@@ -140,8 +140,8 @@ const CATEGORIES: Category[] = [
       {
         id: "bedroom-2",
         label: "Bedroom — empty to furnished, different layout",
-        beforeSrc: "/landing-samples/bedroom2-staging-baseline.jpg",
-        afterSrc: "/landing-samples/bedroom2-staging-enhanced.jpg",
+        beforeSrc: "/landing-samples/bedroom2-staging-baseline.webp",
+        afterSrc: "/landing-samples/bedroom2-staging-enhanced.webp",
         beforeAlt: "Baseline empty bedroom photo with roller blinds and curtains",
         afterAlt: "Same bedroom after RealEnhance adds a bed, bedside tables and artwork",
         bullets: [
@@ -162,18 +162,18 @@ function BeforeAfterPair({ pair, eager }: { pair: ExamplePair; eager?: boolean }
           className="h-full w-full rounded-lg overflow-hidden"
           itemOne={
             <ReactCompareSliderImage
+              loading={eager ? "eager" : "lazy"}
               src={pair.beforeSrc}
               alt={pair.beforeAlt}
               className={sliderImageClassName}
-              loading={eager ? "eager" : "lazy"}
             />
           }
           itemTwo={
             <ReactCompareSliderImage
+              loading={eager ? "eager" : "lazy"}
               src={pair.afterSrc}
               alt={pair.afterAlt}
               className={sliderImageClassName}
-              loading={eager ? "eager" : "lazy"}
             />
           }
         />
@@ -209,7 +209,7 @@ export default function ExamplesPage() {
           </p>
           <div className="mt-8">
             <a href="/login">
-              <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 h-12 text-base shadow-lg transition-all rounded-md">
+              <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 h-auto min-h-[3rem] py-3 whitespace-normal text-center sm:h-12 sm:py-0 sm:whitespace-nowrap text-base shadow-lg transition-all rounded-md">
                 Start Free Trial — 5 credits, no credit card
               </Button>
             </a>
@@ -292,7 +292,7 @@ export default function ExamplesPage() {
             Start with 5 free credits. No credit card required.
           </p>
           <a href="/login">
-            <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white px-10 h-14 text-lg shadow-xl hover:-translate-y-0.5 transition-all rounded-md">
+            <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white px-10 h-auto min-h-[3.5rem] py-3 whitespace-normal text-center sm:h-14 sm:py-0 sm:whitespace-nowrap text-lg shadow-xl hover:-translate-y-0.5 transition-all rounded-md">
               Enhance Your Listing Photos — Free
               <ArrowRight className="ml-2 w-5 h-5" />
             </Button>
