@@ -1,5 +1,6 @@
 // Simple Express server to serve the built Vite app with SPA fallback
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -38,6 +39,36 @@ app.use((req, res, next) => {
   
   next();
 });
+
+// ============================================================================
+// READY-MADE PUBLIC PAGES
+// ============================================================================
+// The build (scripts/prerender.mjs) writes ready-made HTML for the public
+// marketing pages and a manifest mapping each URL to its file. Those exact
+// URLs get their own page; everything else is served as before. If the
+// manifest is missing (e.g. built with PRERENDER=off) nothing changes.
+const prerenderDir = path.join(__dirname, 'dist', 'prerendered');
+let prerenderedPages = {};
+try {
+  prerenderedPages = JSON.parse(fs.readFileSync(path.join(prerenderDir, 'manifest.json'), 'utf8'));
+  console.log(`Ready-made public pages: ${Object.keys(prerenderedPages).join(', ')}`);
+} catch {
+  console.log('No ready-made public pages found; serving the app shell for all pages.');
+}
+
+app.get('*', (req, res, next) => {
+  const file = Object.prototype.hasOwnProperty.call(prerenderedPages, req.path)
+    ? prerenderedPages[req.path]
+    : null;
+  if (!file) return next();
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.sendFile(path.join(prerenderDir, file));
+});
+
+// The build-time files themselves are not public URLs.
+app.use('/prerendered', (_req, res) => res.status(404).end());
 
 // Serve static files from the dist directory
 app.use(express.static(path.join(__dirname, 'dist')));

@@ -1,7 +1,6 @@
 import React, { Suspense, lazy } from "react";
 import { Routes, Route, Navigate, useLocation, Outlet } from "react-router-dom";
-import { Header } from "@/components/Header";
-import { SiteFooter } from "@/components/SiteFooter";
+import { PublicLayout } from "@/components/layout/PublicLayout";
 import { AppShell } from "@/components/layout/AppShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RequireAgency } from "@/components/RequireAgency";
@@ -9,6 +8,14 @@ import { RequireSubscription } from "@/components/RequireSubscription";
 import { Toaster } from "@/components/ui/toaster";
 import AuthComplete from "@/pages/auth-complete";
 import Landing from "@/pages/landing";
+// The public marketing pages are built as ready-made HTML (see
+// entry-server.tsx). They are loaded eagerly, like Landing, so the browser
+// app can replace that HTML straight away instead of briefly showing the
+// loading spinner while a lazy chunk downloads.
+import TermsPage from "@/pages/terms";
+import PrivacyPage from "@/pages/privacy";
+import FaqPage from "@/pages/faq";
+import ExamplesPage from "@/pages/examples";
 
 // Helper to create retry-enabled lazy imports
 function lazyWithRetry(componentImport: () => Promise<any>) {
@@ -53,20 +60,6 @@ const NotFound       = lazyWithRetry(() => import("@/pages/not-found"));
 const StartTrial     = lazyWithRetry(() => import("@/pages/start-trial"));
 const AdminDashboard = lazyWithRetry(() => import("@/pages/admin"));
 const AdminReview = lazyWithRetry(() => import("@/pages/admin-review"));
-const TermsPage      = lazyWithRetry(() => import("@/pages/terms"));
-const PrivacyPage    = lazyWithRetry(() => import("@/pages/privacy"));
-const FaqPage        = lazyWithRetry(() => import("@/pages/faq"));
-const ExamplesPage   = lazyWithRetry(() => import("@/pages/examples"));
-
-function PublicLayout() {
-  return (
-    <div className="min-h-screen bg-slate-50">
-      <Header />
-      <Outlet />
-      <SiteFooter />
-    </div>
-  );
-}
 
 function LegacyMyPhotosRedirect() {
   const location = useLocation();
