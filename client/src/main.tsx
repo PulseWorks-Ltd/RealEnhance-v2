@@ -6,6 +6,8 @@ import { AuthProvider } from "@/context/AuthContext";
 import App from "./App";
 import "@/index.css";
 import { ErrorBoundary } from "@/shared/ErrorBoundary";
+import { requirePublicRoute } from "@/seo/publicRoutes";
+import { PRERENDER_ATTR } from "@/seo/headTags";
 
 // ============================================================================
 // CHUNK LOADING ERROR HANDLER
@@ -55,6 +57,21 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+// ============================================================================
+// READY-MADE PAGE HEAD TIDY-UP
+// ============================================================================
+// Public pages arrive with their own canonical/social tags written at build
+// time. Remove those and restore the app-wide default title/description, so
+// the head starts exactly as it does for any other page; each page's
+// usePageMeta hooks then set their own values as usual (no duplicates, and
+// nothing stale left behind after navigating to another page).
+document.head.querySelectorAll(`[${PRERENDER_ATTR}]`).forEach((el) => el.remove());
+if (document.getElementById('root')?.hasChildNodes()) {
+  const home = requirePublicRoute('/');
+  document.title = home.title;
+  document.querySelector('meta[name="description"]')?.setAttribute('content', home.description);
+}
 
 // ============================================================================
 // ROOT RENDER
