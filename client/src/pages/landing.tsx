@@ -18,6 +18,10 @@ import {
 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { usePublicPageMeta } from "@/hooks/usePageMeta";
+import { buildHomeStructuredData, structuredDataJson } from "@/seo/structuredData";
+
+// Organization + WebSite structured data for search engines (not visible).
+const HOME_STRUCTURED_DATA = structuredDataJson(buildHomeStructuredData());
 
 export default function Landing() {
   usePublicPageMeta("/");
@@ -170,6 +174,7 @@ export default function Landing() {
 
   return (
     <div className="min-h-screen bg-white font-sans text-slate-600">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: HOME_STRUCTURED_DATA }} />
 
       {/* 1. HERO SECTION */}
       <section className="bg-white min-h-[70vh] flex items-center py-12 lg:py-16 overflow-hidden">
