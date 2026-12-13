@@ -2,6 +2,7 @@
 // User management - delegates to shared Redis storage
 
 import type { UserRecord, UserId, ImageId } from "../shared/types.js";
+import type { TermsAcceptance } from "@realenhance/shared/types.js";
 import {
   createUser,
   getUserById as getUser,
@@ -20,6 +21,8 @@ export function upsertUserFromGoogle(params: {
   firstName?: string;
   lastName?: string;
   googleId?: string;
+  /** Recorded only if this creates a new account. */
+  termsAcceptance?: TermsAcceptance;
 }): Promise<UserRecord> {
   return upsertGoogleShared(params);
 }
@@ -35,6 +38,7 @@ export async function createUserWithPassword(params: {
   passwordHash: string;
   agencyId?: string | null;
   role?: "owner" | "admin" | "member";
+  termsAcceptance?: TermsAcceptance;
 }): Promise<UserRecord> {
   // Check if user already exists
   const existing = await getUserByEmailShared(params.email);
@@ -51,6 +55,7 @@ export async function createUserWithPassword(params: {
     passwordHash: params.passwordHash,
     agencyId: params.agencyId || undefined,
     role: params.role || "member",
+    termsAcceptance: params.termsAcceptance,
   });
 }
 

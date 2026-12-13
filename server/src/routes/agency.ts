@@ -28,6 +28,7 @@ import { AGENCY_SIGNUP_PROMO_CREDITS } from "@realenhance/shared/plans.js";
 import { sendInvitationEmail } from "../services/email.js";
 import { getDisplayName } from "@realenhance/shared/users.js";
 import { invalidateSessionsForUser } from "../services/sessionStore.js";
+import { checkTermsAcceptance } from "../legal/terms.js";
 import { getTrialSummary } from "../services/trials.js";
 import { getUsageSnapshot } from "../services/usageLedger.js";
 import type { PlanTier } from "@realenhance/shared/auth/types.js";
@@ -741,6 +742,12 @@ router.post("/invite/accept", async (req: Request, res: Response) => {
       return res.status(400).json({ error: "Password and name are required for new users" });
     }
 
+    // New accounts must accept the current Terms (checked before the invite is used up).
+    const terms = checkTermsAcceptance(req.body, "invite_signup");
+    if (!terms.ok) {
+      return res.status(terms.status).json({ error: terms.error });
+    }
+
     // Accept invite first (seat limit re-checked inside)
     const acceptResult = await acceptInvite(token);
     if (!acceptResult.success) {
@@ -755,6 +762,7 @@ router.post("/invite/accept", async (req: Request, res: Response) => {
       passwordHash,
       agencyId: invite.agencyId,
       role: invite.role,
+      termsAcceptance: terms.acceptance,
     });
 
     // Create session

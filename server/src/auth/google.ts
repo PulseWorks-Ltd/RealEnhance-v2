@@ -2,6 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import passport from "passport";
 import { Strategy as GoogleStrategy, type StrategyOptions } from "passport-google-oauth20";
 import { upsertUserFromGoogle, getUserByEmail, updateUser } from "../services/users.js";
+import { googleSignupTermsAcceptance } from "../legal/terms.js";
 import { getDisplayName } from "@realenhance/shared/users.js";
 import {
   POPUP_COMPLETE_SCRIPT,
@@ -92,13 +93,16 @@ function initPassport() {
             user = await getUserByEmail(email) || user;
             console.log(`[Google OAuth] Linked Google account to existing user ${user.id}`);
           } else {
-            // No existing user - create new Google-only account
+            // No existing user - create new Google-only account. Every
+            // "Continue with Google" button shows the Terms notice, so the
+            // current Terms version is recorded for the new account.
             user = await upsertUserFromGoogle({
               email,
               name,
               firstName,
               lastName,
-              googleId
+              googleId,
+              termsAcceptance: googleSignupTermsAcceptance(),
             });
             console.log(`[Google OAuth] Created new Google user ${user.id}`);
           }

@@ -8,6 +8,7 @@ import { getDisplayName } from "@realenhance/shared/users.js";
 import { assertEligibleForTrial, normalizeEmail, recordTrialStart, sha256 } from "../services/trials.js";
 import type { UserRecord } from "@realenhance/shared/types.js";
 import { pool } from "../db/index.js";
+import { checkTermsAcceptance } from "../legal/terms.js";
 
 const router = Router();
 
@@ -48,6 +49,12 @@ router.post("/start", rateLimit, async (req: Request, res: Response) => {
   const passwordValidation = validatePassword(password);
   if (!passwordValidation.valid) {
     return res.status(400).json({ error: passwordValidation.error || "Invalid password" });
+  }
+
+  // No account without accepting the current Terms (checked before the promo is claimed).
+  const terms = checkTermsAcceptance(req.body, "trial_signup");
+  if (!terms.ok) {
+    return res.status(terms.status).json({ error: terms.error });
   }
 
   const emailNormalized = normalizeEmail(email);
@@ -93,6 +100,7 @@ router.post("/start", rateLimit, async (req: Request, res: Response) => {
       passwordHash,
       agencyId: agency.agencyId,
       role: "owner",
+      termsAcceptance: terms.acceptance,
     });
 
     await grantSignupCreditsOnce({

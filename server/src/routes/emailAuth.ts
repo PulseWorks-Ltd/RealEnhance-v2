@@ -9,6 +9,7 @@ import type { UserRecord } from "@realenhance/shared/types.js";
 import { createAgency } from "@realenhance/shared/agencies.js";
 import { createEmailVerificationToken, consumeEmailVerificationToken } from "../services/emailVerificationTokens.js";
 import { checkSignupThrottle, checkVerificationResendThrottle, signupLooksLikeBot, requestIp, emailDomain } from "../services/abuseGuards.js";
+import { checkTermsAcceptance } from "../legal/terms.js";
 // Seat limits removed - unlimited users per agency
 
 export function emailAuthRouter() {
@@ -95,6 +96,12 @@ export function emailAuthRouter() {
         return res.status(400).json({ error: passwordValidation.error });
       }
 
+      // No account without accepting the current Terms (version and time are recorded).
+      const terms = checkTermsAcceptance(req.body, "email_signup");
+      if (!terms.ok) {
+        return res.status(terms.status).json({ error: terms.error });
+      }
+
       const [firstNameRaw, ...lastParts] = cleanedFullName.split(/\s+/).filter(Boolean);
       const cleanedFirst = firstNameRaw || undefined;
       const cleanedLast = lastParts.join(" ") || undefined;
@@ -124,6 +131,7 @@ export function emailAuthRouter() {
         lastName: cleanedLast,
         passwordHash,
         role: cleanedAgencyName ? "owner" : undefined,
+        termsAcceptance: terms.acceptance,
       });
 
       let signedUpUser = await updateUser(newUser.id, {

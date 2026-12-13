@@ -68,8 +68,25 @@ export interface UserRecord {
     monthlyImages: number;
     monthlyListings: number;
   };
+  // Terms of Service acceptance, recorded when the account is created.
+  // Absent for accounts created before acceptance was recorded.
+  termsAcceptedVersion?: string;
+  termsAcceptedAt?: string; // ISO timestamp
+  termsAcceptanceMethod?: TermsAcceptanceMethod;
   createdAt: string;
   updatedAt: string;
+}
+
+export type TermsAcceptanceMethod =
+  | "email_signup"   // ticked the Terms box on the sign-up form
+  | "invite_signup"  // ticked the Terms box when accepting an agency invite
+  | "trial_signup"   // ticked the Terms box on the start-trial form
+  | "google_signup"; // new account via "Continue with Google", shown the Terms notice beside the button
+
+export interface TermsAcceptance {
+  version: string;
+  acceptedAt: string; // ISO timestamp
+  method: TermsAcceptanceMethod;
 }
 
 export interface ImageVersion {

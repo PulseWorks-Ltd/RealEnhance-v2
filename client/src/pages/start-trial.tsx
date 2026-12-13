@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
+import { TermsCheckbox } from "@/components/legal/TermsConsent";
+import { termsAcceptanceFields } from "@/legal/terms";
 
 export default function StartTrial() {
   const navigate = useNavigate();
@@ -16,6 +18,7 @@ export default function StartTrial() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [promoCode, setPromoCode] = useState("");
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -24,11 +27,15 @@ export default function StartTrial() {
       toast({ title: "Missing details", description: "Please fill in all fields.", variant: "destructive" });
       return;
     }
+    if (!acceptTerms) {
+      toast({ title: "Terms not accepted", description: "Please accept the Terms of Service and Privacy Policy to create your account.", variant: "destructive" });
+      return;
+    }
     setLoading(true);
     try {
       const res = await apiFetch("/api/trial/start", {
         method: "POST",
-        body: JSON.stringify({ agencyName: agencyName.trim(), email: email.trim(), password, promoCode: promoCode.trim() })
+        body: JSON.stringify({ agencyName: agencyName.trim(), email: email.trim(), password, promoCode: promoCode.trim(), ...termsAcceptanceFields(acceptTerms) })
       });
 
       if (!res.ok) {
@@ -100,6 +107,7 @@ export default function StartTrial() {
                 className="mt-2"
               />
             </div>
+            <TermsCheckbox checked={acceptTerms} onChange={setAcceptTerms} disabled={loading} />
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? "Starting..." : "Start Trial"}
             </Button>

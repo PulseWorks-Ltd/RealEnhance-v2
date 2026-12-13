@@ -2,7 +2,7 @@
 // User management with Redis storage and file fallback
 
 import { getRedis } from "./redisClient.js";
-import type { UserRecord, UserId } from "./types.js";
+import type { UserRecord, UserId, TermsAcceptance } from "./types.js";
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -73,6 +73,21 @@ export function getDisplayName(user: Pick<UserRecord, "email" | "name" | "firstN
   return user.email;
 }
 
+/** Terms acceptance as UserRecord fields (empty when not supplied). */
+function termsFields(t?: TermsAcceptance): Pick<UserRecord, "termsAcceptedVersion" | "termsAcceptedAt" | "termsAcceptanceMethod"> {
+  if (!t) return {};
+  return { termsAcceptedVersion: t.version, termsAcceptedAt: t.acceptedAt, termsAcceptanceMethod: t.method };
+}
+
+/** Terms acceptance fields for a Redis hash; only fields that are set. */
+function termsRedisFields(user: UserRecord): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (user.termsAcceptedVersion) out.termsAcceptedVersion = user.termsAcceptedVersion;
+  if (user.termsAcceptedAt) out.termsAcceptedAt = user.termsAcceptedAt;
+  if (user.termsAcceptanceMethod) out.termsAcceptanceMethod = user.termsAcceptanceMethod;
+  return out;
+}
+
 /**
  * Create a new user
  */
@@ -86,6 +101,7 @@ export async function createUser(params: {
   googleId?: string;
   agencyId?: string;
   role?: "owner" | "admin" | "member";
+  termsAcceptance?: TermsAcceptance;
 }): Promise<UserRecord> {
   const userId = `user_${crypto.randomUUID()}`;
   const now = new Date().toISOString();
@@ -113,6 +129,7 @@ export async function createUser(params: {
     hasReceivedSignupCredits: false,
     credits: getInitialCredits(),
     imageIds: [],
+    ...termsFields(params.termsAcceptance),
     createdAt: now,
     updatedAt: now,
   };
@@ -141,6 +158,7 @@ export async function createUser(params: {
         hasSeenWelcome: String(user.hasSeenWelcome === true),
         hasReceivedSignupCredits: String(user.hasReceivedSignupCredits === true),
         imageIds: JSON.stringify(user.imageIds),
+        ...termsRedisFields(user),
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
       });
@@ -198,6 +216,9 @@ export async function getUserById(userId: UserId): Promise<UserRecord | null> {
         hasReceivedSignupCredits: data.hasReceivedSignupCredits === "true",
         credits: parseInt(data.credits || "0", 10),
         imageIds: data.imageIds ? JSON.parse(data.imageIds) : [],
+        termsAcceptedVersion: data.termsAcceptedVersion || undefined,
+        termsAcceptedAt: data.termsAcceptedAt || undefined,
+        termsAcceptanceMethod: (data.termsAcceptanceMethod as UserRecord["termsAcceptanceMethod"]) || undefined,
         createdAt: data.createdAt,
         updatedAt: data.updatedAt,
       };
@@ -273,6 +294,8 @@ export async function updateUser(user: UserRecord): Promise<void> {
         hasSeenWelcome: String(user.hasSeenWelcome === true),
         hasReceivedSignupCredits: String(user.hasReceivedSignupCredits === true),
         imageIds: JSON.stringify(user.imageIds),
+        // Only written when present, so older accounts (no record) stay unrecorded.
+        ...termsRedisFields(user),
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
       });
@@ -309,6 +332,8 @@ export async function upsertUserFromGoogle(params: {
   firstName?: string;
   lastName?: string;
   googleId?: string;
+  /** Recorded only when a new account is created; ignored for existing users. */
+  termsAcceptance?: TermsAcceptance;
 }): Promise<UserRecord> {
   let user = await getUserByEmail(params.email);
 
@@ -321,6 +346,7 @@ export async function upsertUserFromGoogle(params: {
       lastName: params.lastName,
       authProvider: "google",
       googleId: params.googleId,
+      termsAcceptance: params.termsAcceptance,
     });
   } else {
     // Update existing user

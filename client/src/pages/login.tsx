@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { usePublicPageMeta } from "@/hooks/usePageMeta";
+import { GoogleTermsNotice } from "@/components/legal/TermsConsent";
 
 const heroImage =
   "https://images.unsplash.com/photo-1505691938895-1758d7feb511?auto=format&fit=crop&w=1800&q=80"; // Replace with approved RealEnhance hero image when available
@@ -228,6 +229,7 @@ export default function Login() {
                   </svg>
                   Continue with Google
                 </Button>
+                <GoogleTermsNotice />
               </div>
 
               <div className="text-center text-sm text-slate-600">
