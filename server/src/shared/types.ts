@@ -48,6 +48,12 @@ export interface UserRecord extends AuthUser {
     monthlyImages: number;
     monthlyListings: number;
   };
+  /** Terms of Service version accepted when the account was created (absent for older accounts) */
+  termsAcceptedVersion?: string;
+  /** When the Terms were accepted (ISO timestamp) */
+  termsAcceptedAt?: string;
+  /** How the Terms were accepted */
+  termsAcceptanceMethod?: "email_signup" | "invite_signup" | "trial_signup" | "google_signup";
 }
 
 /* ---------- Images / Library ---------- */

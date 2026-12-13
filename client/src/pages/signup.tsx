@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiFetch } from "@/lib/api";
 import { usePublicPageMeta } from "@/hooks/usePageMeta";
+import { TermsCheckbox, GoogleTermsNotice } from "@/components/legal/TermsConsent";
+import { termsAcceptanceFields } from "@/legal/terms";
 
 const heroImage =
   "https://images.unsplash.com/photo-1505691938895-1758d7feb511?auto=format&fit=crop&w=1800&q=80"; // Replace with approved RealEnhance hero image when available
@@ -19,6 +21,7 @@ export default function Signup() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [inviteInfo, setInviteInfo] = useState<{ email: string; agencyName: string } | null>(null);
@@ -79,6 +82,11 @@ export default function Signup() {
       return;
     }
 
+    if (!acceptTerms) {
+      setError("Please accept the Terms of Service and Privacy Policy to create an account.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -90,6 +98,7 @@ export default function Signup() {
             token: inviteToken,
             name: fullName.trim(),
             password,
+            ...termsAcceptanceFields(acceptTerms),
           }),
         });
 
@@ -102,7 +111,7 @@ export default function Signup() {
         navigate("/upload");
       } else {
         // Regular signup flow
-        await signUpWithEmail(agencyName.trim() || undefined, fullName.trim(), email.trim(), password, confirmPassword, { hp, formMs: Date.now() - formShownAt });
+        await signUpWithEmail(agencyName.trim() || undefined, fullName.trim(), email.trim(), password, confirmPassword, { hp, formMs: Date.now() - formShownAt, ...termsAcceptanceFields(acceptTerms) });
         navigate(redirectTo);
       }
     } catch (err: any) {
@@ -328,6 +337,8 @@ export default function Signup() {
                   ) : null}
                 </div>
 
+                <TermsCheckbox checked={acceptTerms} onChange={setAcceptTerms} disabled={loading} />
+
                 <Button
                   type="submit"
                   className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-lg transition-all shadow-sm"
@@ -335,18 +346,6 @@ export default function Signup() {
                 >
                   {loading ? "Creating account..." : "Create account"}
                 </Button>
-
-                <p className="text-xs text-slate-500 text-center">
-                  By creating an account, you agree to our {" "}
-                  <Link to="/terms" className="font-semibold text-emerald-700 hover:text-emerald-800 underline">
-                    Terms of Service
-                  </Link>{" "}
-                  and {" "}
-                  <Link to="/privacy" className="font-semibold text-emerald-700 hover:text-emerald-800 underline">
-                    Privacy Policy
-                  </Link>
-                  .
-                </p>
 
                 <p className="text-xs text-slate-500 text-center">
                   Trusted by real estate agencies and photographers.
@@ -390,6 +389,7 @@ export default function Signup() {
                   </svg>
                   Continue with Google
                 </Button>
+                <GoogleTermsNotice />
               </div>
 
               <div className="text-center text-sm text-slate-600">

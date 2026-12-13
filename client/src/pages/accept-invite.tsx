@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TermsCheckbox } from "@/components/legal/TermsConsent";
+import { termsAcceptanceFields } from "@/legal/terms";
 
 export default function AcceptInvite() {
   const [searchParams] = useSearchParams();
@@ -14,6 +16,7 @@ export default function AcceptInvite() {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -40,6 +43,10 @@ export default function AcceptInvite() {
       setError("Passwords do not match.");
       return;
     }
+    if (!acceptTerms) {
+      setError("Please accept the Terms of Service and Privacy Policy to create your account.");
+      return;
+    }
 
     setError(null);
     setLoading(true);
@@ -47,7 +54,7 @@ export default function AcceptInvite() {
       const res = await apiFetch("/api/agency/invite/accept", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, password, name: name.trim() }),
+        body: JSON.stringify({ token, password, name: name.trim(), ...termsAcceptanceFields(acceptTerms) }),
       });
 
       if (!res.ok) {
@@ -62,7 +69,7 @@ export default function AcceptInvite() {
     } finally {
       setLoading(false);
     }
-  }, [token, name, password, confirm, navigate]);
+  }, [token, name, password, confirm, acceptTerms, navigate]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
@@ -116,6 +123,7 @@ export default function AcceptInvite() {
             />
           </div>
 
+          <TermsCheckbox checked={acceptTerms} onChange={setAcceptTerms} disabled={loading} />
           <Button className="w-full" onClick={handleAccept} disabled={loading || !token}>
             {loading ? "Joining…" : "Accept Invitation"}
           </Button>
