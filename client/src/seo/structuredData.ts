@@ -44,6 +44,56 @@ export function buildHomeStructuredData() {
   };
 }
 
+export interface ServicePageInfo {
+  /** Page path, e.g. "/virtual-staging". */
+  path: string;
+  /** Short page name shown in the visible breadcrumb, e.g. "Virtual staging". */
+  breadcrumbName: string;
+  /** Service name. */
+  serviceName: string;
+  /** schema.org serviceType text. */
+  serviceType: string;
+  /** Plain, factual description of the service. */
+  description: string;
+}
+
+/**
+ * BreadcrumbList + Service data for a service landing page. Factual only:
+ * no prices, ratings or reviews (pricing structured data waits for a
+ * dedicated pricing page).
+ */
+export function buildServicePageStructuredData(page: ServicePageInfo) {
+  const url = `${SITE_ORIGIN}${page.path}`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${url}#breadcrumb`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_ORIGIN}/` },
+          { "@type": "ListItem", position: 2, name: page.breadcrumbName, item: url },
+        ],
+      },
+      {
+        "@type": "Service",
+        "@id": `${url}#service`,
+        name: page.serviceName,
+        serviceType: page.serviceType,
+        description: page.description,
+        url,
+        areaServed: { "@type": "Country", name: ORGANIZATION.areaServed },
+        provider: {
+          "@type": "Organization",
+          "@id": ORGANIZATION_ID,
+          name: ORGANIZATION.name,
+          url: `${SITE_ORIGIN}/`,
+        },
+      },
+    ],
+  };
+}
+
 /** JSON for a <script type="application/ld+json">, safe to place in HTML. */
 export function structuredDataJson(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");

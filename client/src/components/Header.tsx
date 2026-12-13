@@ -20,7 +20,7 @@ const MARKETING_NAV_LINKS = [
   { type: "route", href: "/faq", label: "FAQ" },
 ] as const;
 
-const MARKETING_ROUTES = ["/", "/faq", "/examples"];
+const MARKETING_ROUTES = ["/", "/faq", "/examples", "/virtual-staging", "/real-estate-photo-editing"];
 
 export function Header() {
   const { user: authUser } = useAuth();

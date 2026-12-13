@@ -16,6 +16,8 @@ const PAGES = {
   "/faq": { h1: "Frequently Asked Questions", text: ["How does the free trial work?"] },
   "/privacy": { h1: "Privacy Policy", text: ["information"] },
   "/terms": { h1: "Terms of Service", text: ["Virtual Staging"] },
+  "/virtual-staging": { h1: "Virtual staging for New Zealand property listings", text: ["How virtual staging works", "Virtually Staged", "$149", "Virtual staging questions"], jsonLd: ["BreadcrumbList", "Service"], links: ["/signup", "/real-estate-photo-editing"] },
+  "/real-estate-photo-editing": { h1: "Real estate photo editing for New Zealand agents", text: ["Lighting and exposure", "Decluttering", "Twilight", "Straightening", "$149"], jsonLd: ["BreadcrumbList", "Service"], links: ["/signup", "/virtual-staging"] },
 };
 const REQUIRED_SOCIAL = [
   ["property", "og:title"], ["property", "og:description"], ["property", "og:url"],
@@ -52,6 +54,9 @@ try {
     for (const [a, key] of REQUIRED_SOCIAL) check(attr(html, a, key).length === 1, `${p} exactly one ${key}`);
     check(attr(html, "property", "og:url")[0]?.includes(`"${ORIGIN}${p}"`), `${p} og:url matches canonical`);
     check(/href="\/faq"/.test(body) && /href="\/privacy"/.test(body), `${p} has internal links in the HTML`);
+    for (const type of want.jsonLd || []) check(html.includes(`"@type":"${type}"`), `${p} structured data includes ${type}`);
+    for (const href of want.links || []) check(body.includes(`href="${href}"`), `${p} links to ${href}`);
+    check((body.match(/<h1[\s>]/g) || []).length === 1, `${p} has exactly one H1`);
     check(!seen.titles.has(title) && !seen.descriptions.has(desc) && !seen.bodies.has(body), `${p} title, description and content are unique`);
     seen.titles.add(title); seen.descriptions.add(desc); seen.bodies.add(body);
   }

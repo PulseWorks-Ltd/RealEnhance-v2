@@ -81,6 +81,26 @@ export const PUBLIC_ROUTES: readonly PublicRouteMeta[] = [
     inSitemap: true,
   },
   {
+    path: "/virtual-staging",
+    title: "Virtual Staging NZ for Real Estate Listings | RealEnhance",
+    description:
+      "Furnish empty rooms in listing photos with realistic virtual staging that keeps the true layout. Optional Virtually Staged label, NZD pricing. Start free.",
+    ogTitle: "Virtual Staging for New Zealand Property Listings | RealEnhance",
+    robots: "index,follow",
+    prerender: true,
+    inSitemap: true,
+  },
+  {
+    path: "/real-estate-photo-editing",
+    title: "Real Estate Photo Editing NZ for Agents | RealEnhance",
+    description:
+      "Fix lighting, colour, tilt, clutter and grey skies in listing photos, or add a twilight exterior, while keeping the property's true structure. Start free.",
+    ogTitle: "Real Estate Photo Editing for New Zealand Agents | RealEnhance",
+    robots: "index,follow",
+    prerender: true,
+    inSitemap: true,
+  },
+  {
     path: "/privacy",
     title: "Privacy Policy | RealEnhance",
     description:

@@ -3,7 +3,7 @@ import { statSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { ORGANIZATION, buildHomeStructuredData, structuredDataJson } from "./structuredData";
+import { ORGANIZATION, buildHomeStructuredData, buildServicePageStructuredData, structuredDataJson } from "./structuredData";
 import { SITE_ORIGIN } from "./publicRoutes";
 
 const data = buildHomeStructuredData();
@@ -40,4 +40,24 @@ test("the logo file exists in public/", () => {
 test("JSON output cannot close the script tag early", () => {
   assert.ok(!structuredDataJson({ x: "</script>" }).includes("</"));
   assert.deepEqual(JSON.parse(structuredDataJson(data)), data);
+});
+
+test("service page data has a breadcrumb and a factual Service only", () => {
+  const sd = buildServicePageStructuredData({
+    path: "/virtual-staging",
+    breadcrumbName: "Virtual staging",
+    serviceName: "Virtual staging for real estate listings",
+    serviceType: "Virtual staging",
+    description: "Test description",
+  });
+  const [crumbs, service] = sd["@graph"] as Record<string, any>[];
+  assert.equal(crumbs["@type"], "BreadcrumbList");
+  assert.deepEqual(crumbs.itemListElement.map((i: any) => i.item), [`${SITE_ORIGIN}/`, `${SITE_ORIGIN}/virtual-staging`]);
+  assert.equal(service["@type"], "Service");
+  assert.equal(service.url, `${SITE_ORIGIN}/virtual-staging`);
+  assert.equal(service.provider["@id"], `${SITE_ORIGIN}/#organization`);
+  const json = JSON.stringify(sd);
+  for (const key of ["offers", "price", "aggregateRating", "review", "address", "telephone"]) {
+    assert.ok(!json.includes(`"${key}"`), `unexpected field: ${key}`);
+  }
 });

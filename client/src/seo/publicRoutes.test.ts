@@ -13,9 +13,9 @@ import {
   socialMetaTags,
 } from "./publicRoutes";
 
-const EXPECTED_PRERENDERED = ["/", "/examples", "/faq", "/privacy", "/terms"];
+const EXPECTED_PRERENDERED = ["/", "/examples", "/faq", "/privacy", "/terms", "/virtual-staging", "/real-estate-photo-editing"];
 
-test("the five existing public pages are configured and prerendered", () => {
+test("the public pages are configured and prerendered", () => {
   const prerendered = PUBLIC_ROUTES.filter((r) => r.prerender).map((r) => r.path);
   assert.deepEqual([...prerendered].sort(), [...EXPECTED_PRERENDERED].sort());
 });
@@ -146,4 +146,11 @@ test("each public page has a complete, non-duplicated set of social tags", () =>
     assert.equal(keys.includes("og:image"), DEFAULT_OG_IMAGE !== null || !!requirePublicRoute(p).ogImage);
     assert.equal(keys.includes("og:image"), keys.includes("twitter:image"));
   }
+});
+
+test("sitemap.xml lists exactly the pages marked for the sitemap", () => {
+  const xml = readFileSync(join(process.cwd(), "public", "sitemap.xml"), "utf8");
+  const listed = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]).sort();
+  const expected = PUBLIC_ROUTES.filter((r) => r.inSitemap).map((r) => SITE_ORIGIN + r.path).sort();
+  assert.deepEqual(listed, expected);
 });
