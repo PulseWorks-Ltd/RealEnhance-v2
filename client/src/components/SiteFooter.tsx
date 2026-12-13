@@ -10,6 +10,12 @@ export function SiteFooter() {
             {" "}· Automated photo enhancement and staging for New Zealand real estate
           </p>
           <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm" aria-label="Footer links">
+            <Link to="/real-estate-photo-editing" className="font-medium text-slate-600 transition-colors hover:text-emerald-700">
+              Real estate photo editing
+            </Link>
+            <Link to="/virtual-staging" className="font-medium text-slate-600 transition-colors hover:text-emerald-700">
+              Virtual staging
+            </Link>
             <Link to="/privacy" className="font-medium text-slate-600 transition-colors hover:text-emerald-700">
               Privacy
             </Link>

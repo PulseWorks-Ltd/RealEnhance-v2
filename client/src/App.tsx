@@ -16,6 +16,8 @@ import TermsPage from "@/pages/terms";
 import PrivacyPage from "@/pages/privacy";
 import FaqPage from "@/pages/faq";
 import ExamplesPage from "@/pages/examples";
+import VirtualStagingPage from "@/pages/virtual-staging";
+import RealEstatePhotoEditingPage from "@/pages/real-estate-photo-editing";
 // Also eager: the server's 404 response is this page as ready-made HTML.
 import NotFound from "@/pages/not-found";
 
@@ -96,6 +98,8 @@ export default function App() {
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/faq" element={<FaqPage />} />
             <Route path="/examples" element={<ExamplesPage />} />
+            <Route path="/virtual-staging" element={<VirtualStagingPage />} />
+            <Route path="/real-estate-photo-editing" element={<RealEstatePhotoEditingPage />} />
             <Route path="/accept-invite" element={<AcceptInvite />} />
             <Route path="/auth/complete" element={<AuthComplete />} />
             <Route path="/start-trial" element={<StartTrial />} />

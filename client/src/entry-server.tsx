@@ -18,6 +18,8 @@ import ExamplesPage from "@/pages/examples";
 import FaqPage from "@/pages/faq";
 import PrivacyPage from "@/pages/privacy";
 import TermsPage from "@/pages/terms";
+import VirtualStagingPage from "@/pages/virtual-staging";
+import RealEstatePhotoEditingPage from "@/pages/real-estate-photo-editing";
 import NotFound from "@/pages/not-found";
 import { PUBLIC_ROUTES, type PublicRouteMeta } from "@/seo/publicRoutes";
 import { APP_ROUTE_PATHS } from "@/seo/appRoutes";
@@ -32,6 +34,8 @@ const PAGES: Record<string, React.ComponentType> = {
   "/faq": FaqPage,
   "/privacy": PrivacyPage,
   "/terms": TermsPage,
+  "/virtual-staging": VirtualStagingPage,
+  "/real-estate-photo-editing": RealEstatePhotoEditingPage,
 };
 
 /** Routes marked `prerender` in the shared config; each must have a page here. */
