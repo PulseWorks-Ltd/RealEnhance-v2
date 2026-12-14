@@ -20,12 +20,50 @@ export function emailConfigured(): boolean {
   return !!process.env.SENDGRID_API_KEY;
 }
 
+const PLAIN_ADDRESS = /^[^\s@<>"'`]+@[^\s@<>"'`]+\.[^\s@<>"'`]+$/;
+
+/**
+ * Tidies a sender setting and checks its shape. Accepts "name@domain" or
+ * "Display Name <name@domain>"; strips stray wrapping quotes or backticks.
+ * Returns null when it still isn't a usable address.
+ */
+export function normaliseFromAddress(raw: string | undefined): string | null {
+  let value = String(raw ?? '').trim();
+  while (/^(["'`]).*\1$/.test(value) && value.length > 1) value = value.slice(1, -1).trim();
+  if (!value) return null;
+  if (PLAIN_ADDRESS.test(value)) return value;
+  const named = value.match(/^(.*?)\s*<\s*([^<>]+?)\s*>$/);
+  if (!named) return null;
+  const name = named[1].trim().replace(/^["']|["']$/g, '').trim();
+  const address = named[2].trim();
+  if (!PLAIN_ADDRESS.test(address)) return null;
+  if (/[<>`]/.test(name)) return null;
+  return name ? `${name} <${address}>` : address;
+}
+
+/** The Mailgun sending domain, without any https:// or slashes pasted in. */
+function mailgunDomain(): string {
+  return String(process.env.MAILGUN_DOMAIN || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+}
+
+let warnedBadFrom = false;
+
 /** Sender address for app emails. */
 export function defaultFromEmail(): string {
-  const explicit = process.env.EMAIL_FROM?.trim();
-  if (explicit) return explicit;
-  if (emailProvider() === 'mailgun') return `RealEnhance <noreply@${process.env.MAILGUN_DOMAIN}>`;
-  return process.env.SENDGRID_FROM_EMAIL || 'noreply@polishmypic.com';
+  const fallback =
+    emailProvider() === 'mailgun'
+      ? `RealEnhance <noreply@${mailgunDomain()}>`
+      : process.env.SENDGRID_FROM_EMAIL || 'noreply@polishmypic.com';
+  const explicitRaw = process.env.EMAIL_FROM;
+  if (explicitRaw && explicitRaw.trim()) {
+    const explicit = normaliseFromAddress(explicitRaw);
+    if (explicit) return explicit;
+    if (!warnedBadFrom) {
+      warnedBadFrom = true;
+      console.warn(`[EMAIL] EMAIL_FROM is not a valid address (${JSON.stringify(explicitRaw)}); using ${fallback} instead`);
+    }
+  }
+  return fallback;
 }
 
 function mailgunApiBase(): string {
@@ -72,7 +110,7 @@ interface EmailParams {
 }
 
 async function sendViaMailgun(params: EmailParams): Promise<boolean> {
-  const domain = process.env.MAILGUN_DOMAIN as string;
+  const domain = mailgunDomain();
   const form = new FormData();
   form.append('from', params.from);
   form.append('to', params.to);
@@ -90,7 +128,7 @@ async function sendViaMailgun(params: EmailParams): Promise<boolean> {
     });
     if (!res.ok) {
       const detail = (await res.text().catch(() => '')).slice(0, 300);
-      console.error(`[EMAIL] Mailgun send failed: ${res.status} ${detail}`);
+      console.error(`[EMAIL] Mailgun send failed: ${res.status} ${detail} (from: ${JSON.stringify(params.from)})`);
       return false;
     }
     return true;
@@ -610,6 +648,57 @@ export async function sendPasswordChangedEmail(params: {
     console.error('[EMAIL] password changed notice failed', err);
     return { ok: false, error: err?.message || 'Email sending failed' };
   }
+}
+
+/**
+ * Reply to a reset request for an account that has no password (it signs in
+ * with Google). Explains how to get in instead of silently sending nothing.
+ */
+export function buildGoogleAccountResetEmail(params: { toEmail: string; displayName?: string; loginLink: string }) {
+  const friendlyName = params.displayName || params.toEmail;
+  const subject = "How to sign in to RealEnhance";
+  const lines = [
+    `We received a request to reset the password for your RealEnhance account (${params.toEmail}).`,
+    "Your account doesn't have a password because you sign in with Google. To get in, open the sign-in page and choose \"Continue with Google\".",
+    "If you'd also like to sign in with your email and a password, you can add one under Password & security once you're signed in.",
+    "If you didn't request this, you can safely ignore this email.",
+  ];
+  const text = `${subject}\n\nHi ${friendlyName},\n\n${lines.join("\n\n")}\n\nSign in: ${params.loginLink}\n\n---\nRealEnhance`;
+  const e = escapeEmailHtml;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <h2 style="color: #2563eb;">${e(subject)}</h2>
+      <p>Hi ${e(friendlyName)},</p>
+      ${lines.map((l) => `<p>${e(l)}</p>`).join("\n      ")}
+      <div style="margin: 30px 0;">
+        <a href="${e(params.loginLink)}"
+           style="background-color: #2563eb; color: white; padding: 12px 24px;
+                  text-decoration: none; border-radius: 6px; display: inline-block;">
+          Go to sign in
+        </a>
+      </div>
+      <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 30px 0;" />
+      <p style="color: #9ca3af; font-size: 12px;">RealEnhance</p>
+    </div>
+  `;
+  return { subject, text, html };
+}
+
+export async function sendGoogleAccountResetEmail(params: {
+  toEmail: string;
+  displayName?: string;
+  loginLink: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  if (!emailConfigured()) return { ok: false, error: 'Email not configured' };
+  const content = buildGoogleAccountResetEmail(params);
+  const success = await sendEmail({
+    to: params.toEmail,
+    from: defaultFromEmail(),
+    subject: content.subject,
+    text: content.text,
+    html: content.html,
+  });
+  return { ok: success, error: success ? undefined : 'Email sending failed' };
 }
 
 /**
