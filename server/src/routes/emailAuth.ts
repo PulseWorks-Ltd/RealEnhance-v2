@@ -2,7 +2,8 @@ import { Router, Request, Response } from "express";
 import { createUserWithPassword, getUserByEmail, getUserById, updateUser } from "../services/users.js";
 import { hashPassword, comparePassword, validatePassword, validateEmail } from "../utils/password.js";
 import { createResetToken, consumeResetToken, checkResetThrottle } from "../services/passwordResetTokens.js";
-import { sendEmailVerificationEmail, sendPasswordResetEmail } from "../services/email.js";
+import { sendEmailVerificationEmail, sendPasswordResetEmail, sendPasswordChangedEmail, type PasswordChangeKind } from "../services/email.js";
+import { invalidateSessionsForUser } from "../services/sessionStore.js";
 import { grantSignupCreditsOnce } from "../services/signupCredits.js";
 import { getDisplayName } from "@realenhance/shared/users.js";
 import type { UserRecord } from "@realenhance/shared/types.js";
@@ -35,6 +36,39 @@ export function emailAuthRouter() {
       hasSeenWelcome: user.hasSeenWelcome === false ? false : true,
       hasReceivedSignupCredits: user.hasReceivedSignupCredits === true,
     };
+  };
+
+  /** Public site address for links in emails (same rule as the reset link). */
+  const publicBaseUrl = (req: Request) => {
+    const baseEnv = process.env.RESET_BASE_URL?.replace(/\/+$/, "");
+    const originHeader = (req.headers.origin as string | undefined)?.replace(/\/+$/, "");
+    const hostDerived = `${req.protocol}://${req.get("host")}`.replace(/\/+$/, "");
+    return baseEnv || originHeader || hostDerived;
+  };
+
+  /**
+   * After any password change: sign the account out elsewhere and email a
+   * security notice. Best-effort; never undoes or fails the change itself.
+   * keepCurrentSession keeps the browser that made the change signed in.
+   */
+  const afterPasswordChange = async (req: Request, user: UserRecord, kind: PasswordChangeKind, keepCurrentSession: boolean) => {
+    try {
+      const removed = await invalidateSessionsForUser(user.id, keepCurrentSession ? { exceptSessionId: req.sessionID } : {});
+      console.log(`[auth] password ${kind} for user ${user.id}; signed out ${removed} other session(s)`);
+    } catch (err) {
+      console.warn(`[auth] could not sign out other sessions for ${user.id}`, err);
+    }
+    try {
+      const result = await sendPasswordChangedEmail({
+        toEmail: user.email,
+        displayName: getDisplayName(user),
+        kind,
+        resetPageLink: `${publicBaseUrl(req)}/forgot-password`,
+      });
+      if (!result.ok) console.warn(`[auth] password ${kind} notice not sent to user ${user.id}: ${result.error}`);
+    } catch (err) {
+      console.warn(`[auth] password ${kind} notice failed for ${user.id}`, err);
+    }
   };
 
   const requireAuthedUser = async (req: Request, res: Response): Promise<UserRecord | null> => {
@@ -324,6 +358,7 @@ export function emailAuthRouter() {
       await updateUser(user.id, { passwordHash });
 
       console.log(`[reset] password reset for user ${user.id}`);
+      await afterPasswordChange(req, user, "reset", false);
       return res.json({ ok: true });
     } catch (err) {
       console.error("[reset] confirm-reset error", err);
@@ -366,6 +401,7 @@ export function emailAuthRouter() {
 
       // Refresh session
       (req.session as any).user = buildSessionUser(updated);
+      await afterPasswordChange(req, updated, "changed", true);
 
       return res.json({ ok: true });
     } catch (err) {
@@ -413,6 +449,7 @@ export function emailAuthRouter() {
 
       // Refresh session
       (req.session as any).user = buildSessionUser(updated);
+      await afterPasswordChange(req, updated, "set", true);
 
       console.log(`[auth] Password set for OAuth user ${user.id}`);
       return res.json({

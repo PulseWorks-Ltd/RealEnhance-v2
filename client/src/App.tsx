@@ -56,7 +56,6 @@ const EnhancedHistory = lazyWithRetry(() => import("@/pages/enhanced-history"));
 const ForgotPassword = lazyWithRetry(() => import("@/pages/forgot-password"));
 const ResetPassword = lazyWithRetry(() => import("@/pages/reset-password"));
 const VerifyEmail = lazyWithRetry(() => import("@/pages/verify-email"));
-const ChangePassword = lazyWithRetry(() => import("@/pages/change-password"));
 const ProfileSettings = lazyWithRetry(() => import("@/pages/settings/profile"));
 const SecuritySettings = lazyWithRetry(() => import("@/pages/settings/security"));
 const BillingSettings = lazyWithRetry(() => import("@/pages/agency"));
@@ -129,7 +128,7 @@ export default function App() {
               
               {/* Other app routes: RequireAuth + RequireAgency */}
               <Route element={<AppShell><Outlet /></AppShell>}>
-                <Route path="/change-password" element={<ChangePassword />} />
+                <Route path="/change-password" element={<Navigate to="/settings/security" replace />} />
                 <Route path="/settings/profile" element={<ProfileSettings />} />
                 <Route path="/settings/security" element={<SecuritySettings />} />
                 <Route path="/editor" element={<Editor />} />

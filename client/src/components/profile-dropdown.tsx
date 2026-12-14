@@ -52,7 +52,7 @@ export function ProfileDropdown() {
   };
 
   const handleChangePassword = () => {
-    navigate("/change-password");
+    navigate("/settings/security");
   };
 
   return (

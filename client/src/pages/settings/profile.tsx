@@ -446,6 +446,20 @@ export default function ProfileSettings() {
       <div className="mt-6">
         <Card>
           <CardHeader>
+            <CardTitle>Password &amp; security</CardTitle>
+            <CardDescription>Change your password, or add one if you sign in with Google.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button variant="outline" onClick={() => navigate("/settings/security")} data-testid="button-open-security">
+              Change password
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="mt-6">
+        <Card>
+          <CardHeader>
             <CardTitle>Subscription</CardTitle>
             <CardDescription>View your current plan and upgrade.</CardDescription>
           </CardHeader>

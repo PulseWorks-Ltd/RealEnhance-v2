@@ -3,8 +3,13 @@ import { getRedis } from "@realenhance/shared/redisClient.js";
 /**
  * Remove all express-session records containing the given userId.
  * Best-effort: skips quietly if Redis scanning is unavailable (e.g. mock client).
+ * `exceptSessionId` keeps one session (the browser making the change) signed in.
  */
-export async function invalidateSessionsForUser(userId: string): Promise<number> {
+export async function invalidateSessionsForUser(
+  userId: string,
+  options: { exceptSessionId?: string } = {},
+): Promise<number> {
+  const keepKey = options.exceptSessionId ? `sess:${options.exceptSessionId}` : null;
   try {
     const client = getRedis();
     const keys: string[] = [];
@@ -24,6 +29,7 @@ export async function invalidateSessionsForUser(userId: string): Promise<number>
 
     let removed = 0;
     for (const key of keys) {
+      if (key === keepKey) continue;
       const raw = await client.get(key);
       if (!raw) continue;
       try {

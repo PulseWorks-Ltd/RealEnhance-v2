@@ -12,6 +12,7 @@ import {
   Sparkles,
   LogOut,
   ShieldCheck,
+  KeyRound,
   type LucideIcon
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -37,6 +38,7 @@ const managementNavItems = [
 
 const systemNavItems = [
   { to: '/settings/profile', icon: Settings, label: 'Settings' },
+  { to: '/settings/security', icon: KeyRound, label: 'Password & security' },
 ];
 
 export const AppShell = ({ children }: { children: React.ReactNode }) => {
@@ -192,6 +194,12 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
               </button>
             </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" className="w-56">
+                <DropdownMenuItem asChild data-testid="button-sidebar-security">
+                  <NavLink to="/settings/security" onClick={() => setSidebarOpen(false)}>
+                    <KeyRound className="w-4 h-4 mr-2" />
+                    Password &amp; security
+                  </NavLink>
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={async () => {
                     await signOut();

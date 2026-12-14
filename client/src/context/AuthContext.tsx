@@ -19,6 +19,8 @@ type AuthUser = {
   agencyId?: string | null;
   role?: "owner" | "admin" | "member";
   authProvider?: "email" | "google" | "both";
+  /** Whether the account has a password (it may also use Google). */
+  hasPassword?: boolean;
   isSiteAdmin?: boolean;
 };
 

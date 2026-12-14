@@ -68,6 +68,9 @@ export function authUserRouter() {
       hasSeenWelcome: full.hasSeenWelcome === false ? false : true,
       hasReceivedSignupCredits: full.hasReceivedSignupCredits === true,
       isSiteAdmin,
+      authProvider: full.authProvider,
+      // Lets Settings show "change password" or "add a password" (never the hash itself).
+      hasPassword: !!full.passwordHash,
     };
 
     if (includeImages) {
