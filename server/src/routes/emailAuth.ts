@@ -2,7 +2,7 @@ import { Router, Request, Response } from "express";
 import { createUserWithPassword, getUserByEmail, getUserById, updateUser } from "../services/users.js";
 import { hashPassword, comparePassword, validatePassword, validateEmail } from "../utils/password.js";
 import { createResetToken, consumeResetToken, checkResetThrottle } from "../services/passwordResetTokens.js";
-import { sendEmailVerificationEmail, sendPasswordResetEmail, sendPasswordChangedEmail, type PasswordChangeKind } from "../services/email.js";
+import { sendEmailVerificationEmail, sendPasswordResetEmail, sendPasswordChangedEmail, sendGoogleAccountResetEmail, type PasswordChangeKind } from "../services/email.js";
 import { invalidateSessionsForUser } from "../services/sessionStore.js";
 import { grantSignupCreditsOnce } from "../services/signupCredits.js";
 import { getDisplayName } from "@realenhance/shared/users.js";
@@ -287,7 +287,18 @@ export function emailAuthRouter() {
         console.warn(`[reset] disabled user requested reset ${emailRaw}`);
         return res.status(200).json(genericResetMessage);
       }
-      if (!user || !user.passwordHash) {
+      if (!user) {
+        console.log("[reset] no account for the requested email; nothing sent");
+        return res.status(200).json(genericResetMessage);
+      }
+      if (!user.passwordHash) {
+        // Google-only account: explain how to sign in instead of sending nothing.
+        const sent = await sendGoogleAccountResetEmail({
+          toEmail: user.email,
+          displayName: getDisplayName(user),
+          loginLink: `${publicBaseUrl(req)}/login`,
+        });
+        console.log(`[reset] user ${user.id} has no password (Google sign-in); sign-in help email ${sent.ok ? "sent" : `not sent: ${sent.error}`}`);
         return res.status(200).json(genericResetMessage);
       }
 

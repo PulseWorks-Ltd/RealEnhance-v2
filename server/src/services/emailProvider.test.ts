@@ -107,3 +107,28 @@ test("Mailgun without its settings sends nothing", async () => {
   assert.equal(res.ok, false);
   assert.equal(calls.length, 0);
 });
+
+test("sender address: common formatting is tidied, broken values fall back safely", async () => {
+  const n = email.normaliseFromAddress;
+  assert.equal(n("noreply@mg.example.com"), "noreply@mg.example.com");
+  assert.equal(n("RealEnhance <noreply@mg.example.com>"), "RealEnhance <noreply@mg.example.com>");
+  assert.equal(n('"RealEnhance <noreply@mg.example.com>"'), "RealEnhance <noreply@mg.example.com>");
+  assert.equal(n("'noreply@mg.example.com'"), "noreply@mg.example.com");
+  assert.equal(n("`RealEnhance <noreply@mg.example.com>`"), "RealEnhance <noreply@mg.example.com>");
+  assert.equal(n('"Real Enhance" <noreply@mg.example.com>'), "Real Enhance <noreply@mg.example.com>");
+  assert.equal(n("<noreply@mg.example.com>"), "noreply@mg.example.com");
+  // Unusable values
+  assert.equal(n("RealEnhance <noreply@` + mg.example.com + `>"), null);
+  assert.equal(n("RealEnhance"), null);
+  assert.equal(n("noreply@"), null);
+  assert.equal(n("RealEnhance <noreply@mg.example.com"), null);
+
+  // A broken EMAIL_FROM falls back to noreply@ the Mailgun domain, and the send goes ahead.
+  useMailgun({ EMAIL_FROM: "RealEnhance <noreply@` + mg.example.com + `>", MAILGUN_DOMAIN: " https://mg.example.com/ " });
+  fakeFetch();
+  assert.equal(email.defaultFromEmail(), "RealEnhance <noreply@mg.example.com>");
+  const res = await email.sendPasswordResetEmail({ toEmail: "a@example.com", resetLink: "https://x/reset" });
+  assert.equal(res.ok, true);
+  assert.equal(calls[0].url, "https://api.mailgun.net/v3/mg.example.com/messages");
+  assert.equal((calls[0].init.body as FormData).get("from"), "RealEnhance <noreply@mg.example.com>");
+});
