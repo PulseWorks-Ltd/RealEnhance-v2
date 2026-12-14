@@ -4,12 +4,23 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { siteIndexingDisabled, noindexEverything } from './siteIndexing.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 8080;
+
+// ============================================================================
+// NON-PRODUCTION COPIES: KEEP OUT OF SEARCH ENGINES
+// ============================================================================
+// Only when SITE_INDEXING=off is set (testing environment). Production never
+// sets it, so this block does nothing there. See siteIndexing.mjs.
+if (siteIndexingDisabled()) {
+  app.use(noindexEverything);
+  console.log('SITE_INDEXING=off: every response sent with "X-Robots-Tag: noindex"; robots.txt has no sitemap; /sitemap.xml returns 404');
+}
 
 // ============================================================================
 // CACHE CONTROL MIDDLEWARE

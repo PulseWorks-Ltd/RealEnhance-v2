@@ -26,7 +26,9 @@ const REQUIRED_SOCIAL = [
   ["name", "twitter:image"],
 ];
 
-const server = spawn(process.execPath, ["server.js"], { cwd: root, env: { ...process.env, PORT }, stdio: "ignore" });
+// Always checks the production behaviour, even if SITE_INDEXING is set locally.
+const { SITE_INDEXING: _ignored, ...prodEnv } = process.env;
+const server = spawn(process.execPath, ["server.js"], { cwd: root, env: { ...prodEnv, PORT }, stdio: "ignore" });
 let failures = 0;
 const check = (ok, msg) => { console.log(`${ok ? "PASS" : "FAIL"}  ${msg}`); if (!ok) failures++; };
 const attr = (html, a, key) => html.match(new RegExp(`<meta ${a}="${key}" content="([^"]*)"`, "g")) || [];
