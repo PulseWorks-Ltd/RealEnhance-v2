@@ -1,7 +1,43 @@
 import { MailService } from '@sendgrid/mail';
 
-if (!process.env.SENDGRID_API_KEY) {
-  console.warn("SENDGRID_API_KEY environment variable not set - email notifications disabled");
+/**
+ * Email sending for the whole app. Two providers, chosen by EMAIL_PROVIDER:
+ *   - "sendgrid" (default): SENDGRID_API_KEY, SENDGRID_FROM_EMAIL,
+ *     optional SENDGRID_USE_TEMPLATES + SENDGRID_TEMPLATE_ID
+ *   - "mailgun": MAILGUN_API_KEY, MAILGUN_DOMAIN, MAILGUN_REGION ("us" or "eu")
+ * EMAIL_FROM (e.g. "RealEnhance <noreply@mg.example.com>") overrides the
+ * sender for either provider. Switching back is just changing EMAIL_PROVIDER.
+ */
+export type EmailProvider = 'sendgrid' | 'mailgun';
+
+export function emailProvider(): EmailProvider {
+  return String(process.env.EMAIL_PROVIDER || '').trim().toLowerCase() === 'mailgun' ? 'mailgun' : 'sendgrid';
+}
+
+/** Whether the chosen provider has the settings it needs to send. */
+export function emailConfigured(): boolean {
+  if (emailProvider() === 'mailgun') return !!(process.env.MAILGUN_API_KEY && process.env.MAILGUN_DOMAIN);
+  return !!process.env.SENDGRID_API_KEY;
+}
+
+/** Sender address for app emails. */
+export function defaultFromEmail(): string {
+  const explicit = process.env.EMAIL_FROM?.trim();
+  if (explicit) return explicit;
+  if (emailProvider() === 'mailgun') return `RealEnhance <noreply@${process.env.MAILGUN_DOMAIN}>`;
+  return process.env.SENDGRID_FROM_EMAIL || 'noreply@polishmypic.com';
+}
+
+function mailgunApiBase(): string {
+  const override = process.env.MAILGUN_API_BASE?.trim().replace(/\/+$/, '');
+  if (override) return override;
+  return String(process.env.MAILGUN_REGION || '').trim().toLowerCase() === 'eu'
+    ? 'https://api.eu.mailgun.net'
+    : 'https://api.mailgun.net';
+}
+
+if (!emailConfigured()) {
+  console.warn(`[EMAIL] ${emailProvider()} is not configured - email notifications disabled`);
 }
 
 const mailService = new MailService();
@@ -9,12 +45,17 @@ if (process.env.SENDGRID_API_KEY) {
   mailService.setApiKey(process.env.SENDGRID_API_KEY);
 }
 
-// Check if dynamic templates are enabled
+// Check if dynamic templates are enabled (SendGrid only)
 const USE_DYNAMIC_TEMPLATES = process.env.SENDGRID_USE_TEMPLATES === '1' || process.env.SENDGRID_USE_TEMPLATES === 'true';
 const DYNAMIC_TEMPLATE_ID = process.env.SENDGRID_TEMPLATE_ID || '';
 
 if (USE_DYNAMIC_TEMPLATES && !DYNAMIC_TEMPLATE_ID) {
   console.warn('[EMAIL] SENDGRID_USE_TEMPLATES is enabled but SENDGRID_TEMPLATE_ID is not set');
+}
+
+/** SendGrid dynamic templates only apply when SendGrid is the provider. */
+function useSendgridTemplates(): boolean {
+  return emailProvider() === 'sendgrid' && USE_DYNAMIC_TEMPLATES && !!DYNAMIC_TEMPLATE_ID;
 }
 
 interface EmailParams {
@@ -30,9 +71,38 @@ interface EmailParams {
   }>;
 }
 
+async function sendViaMailgun(params: EmailParams): Promise<boolean> {
+  const domain = process.env.MAILGUN_DOMAIN as string;
+  const form = new FormData();
+  form.append('from', params.from);
+  form.append('to', params.to);
+  form.append('subject', params.subject);
+  if (params.text) form.append('text', params.text);
+  if (params.html) form.append('html', params.html);
+  for (const file of params.attachments || []) {
+    form.append('attachment', new Blob([new Uint8Array(file.content)], { type: file.type }), file.filename);
+  }
+  try {
+    const res = await fetch(`${mailgunApiBase()}/v3/${encodeURIComponent(domain)}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Basic ${Buffer.from(`api:${process.env.MAILGUN_API_KEY}`).toString('base64')}` },
+      body: form,
+    });
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => '')).slice(0, 300);
+      console.error(`[EMAIL] Mailgun send failed: ${res.status} ${detail}`);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error('[EMAIL] Mailgun send error:', error);
+    return false;
+  }
+}
+
 export async function sendEmail(params: EmailParams): Promise<boolean> {
-  if (!process.env.SENDGRID_API_KEY) {
-    console.log("Email notification skipped - no API key configured");
+  if (!emailConfigured()) {
+    console.log(`Email notification skipped - ${emailProvider()} not configured`);
     return false;
   }
   
@@ -40,6 +110,8 @@ export async function sendEmail(params: EmailParams): Promise<boolean> {
     console.error('Email send failed: missing required to or from fields');
     return false;
   }
+
+  if (emailProvider() === 'mailgun') return sendViaMailgun(params);
   
   try {
     const emailData: any = {
@@ -79,12 +151,12 @@ interface TemplateEmailParams {
  * - notification_type, heading, greeting, body_text, cta_text, cta_url, footer_text, additional_info
  */
 export async function sendTemplateEmail(params: TemplateEmailParams): Promise<boolean> {
-  if (!process.env.SENDGRID_API_KEY) {
-    console.log('[EMAIL] Email notification skipped - no API key configured');
+  if (!emailConfigured()) {
+    console.log(`[EMAIL] Email notification skipped - ${emailProvider()} not configured`);
     return false;
   }
 
-  if (!USE_DYNAMIC_TEMPLATES || !DYNAMIC_TEMPLATE_ID) {
+  if (!useSendgridTemplates()) {
     console.log('[EMAIL] Dynamic templates not configured, falling back to plain email');
     // Fallback: construct simple HTML email
     const htmlContent = `
@@ -149,13 +221,13 @@ export async function sendBatchCompleteEmail(opts: {
   zipBuffer?: Buffer;
 }): Promise<boolean> {
   const { userEmail, results, zipBuffer } = opts;
-  const fromEmail = process.env.SENDGRID_FROM_EMAIL || 'noreply@polishmypic.com';
+  const fromEmail = defaultFromEmail();
 
   const successCount = results.filter(r => r.ok).length;
   const failCount = results.filter(r => !r.ok).length;
 
   // If using templates and no attachments, use template email
-  if (USE_DYNAMIC_TEMPLATES && DYNAMIC_TEMPLATE_ID && !zipBuffer) {
+  if (useSendgridTemplates() && !zipBuffer) {
     let bodyText = `Your batch image processing is complete!\n\n✅ Successfully processed: ${successCount} images`;
     
     let additionalInfo = '';
@@ -219,11 +291,11 @@ export async function sendInvitationEmail(params: {
   inviteToken: string;
   acceptUrl: string;
 }): Promise<{ ok: boolean; error?: string }> {
-  const fromEmail = process.env.SENDGRID_FROM_EMAIL || 'noreply@polishmypic.com';
+  const fromEmail = defaultFromEmail();
 
-  if (!process.env.SENDGRID_API_KEY) {
-    console.warn('[EMAIL] SENDGRID_API_KEY not set, invitation email not sent');
-    return { ok: false, error: 'SendGrid not configured' };
+  if (!emailConfigured()) {
+    console.warn('[EMAIL] Email provider not configured, invitation email not sent');
+    return { ok: false, error: 'Email not configured' };
   }
 
   const { toEmail, inviterName, agencyName, role, acceptUrl } = params;
@@ -279,7 +351,7 @@ RealEnhance — Elevate your property photos
   `.trim();
 
   // Use template email if configured
-  if (USE_DYNAMIC_TEMPLATES && DYNAMIC_TEMPLATE_ID) {
+  if (useSendgridTemplates()) {
     const success = await sendTemplateEmail({
       to: toEmail,
       from: fromEmail,
@@ -316,11 +388,11 @@ export async function sendPasswordResetEmail(params: {
   displayName?: string;
   ttlMinutes?: number;
 }): Promise<{ ok: boolean; error?: string }> {
-  const fromEmail = process.env.SENDGRID_FROM_EMAIL || 'noreply@polishmypic.com';
+  const fromEmail = defaultFromEmail();
 
-  if (!process.env.SENDGRID_API_KEY) {
-    console.warn('[EMAIL] SENDGRID_API_KEY not set, password reset email not sent');
-    return { ok: false, error: 'SendGrid not configured' };
+  if (!emailConfigured()) {
+    console.warn('[EMAIL] Email provider not configured, password reset email not sent');
+    return { ok: false, error: 'Email not configured' };
   }
 
   const { toEmail, resetLink, displayName, ttlMinutes = Number(process.env.RESET_TOKEN_TTL_MINUTES || 30) } = params;
@@ -373,7 +445,7 @@ RealEnhance — Elevate your property photos
   `.trim();
 
   // Use template email if configured
-  if (USE_DYNAMIC_TEMPLATES && DYNAMIC_TEMPLATE_ID) {
+  if (useSendgridTemplates()) {
     const success = await sendTemplateEmail({
       to: toEmail,
       from: fromEmail,
@@ -495,11 +567,11 @@ export async function sendPasswordChangedEmail(params: {
   resetPageLink: string;
 }): Promise<{ ok: boolean; error?: string }> {
   try {
-    if (!process.env.SENDGRID_API_KEY) {
-      console.warn('[EMAIL] SENDGRID_API_KEY not set, password changed notice not sent');
-      return { ok: false, error: 'SendGrid not configured' };
+    if (!emailConfigured()) {
+      console.warn('[EMAIL] Email provider not configured, password changed notice not sent');
+      return { ok: false, error: 'Email not configured' };
     }
-    const fromEmail = process.env.SENDGRID_FROM_EMAIL || 'noreply@polishmypic.com';
+    const fromEmail = defaultFromEmail();
     const supportEmail = 'hello@pulseworks.co.nz';
     const content = buildPasswordChangedEmail({
       toEmail: params.toEmail,
@@ -510,7 +582,7 @@ export async function sendPasswordChangedEmail(params: {
       supportEmail,
     });
 
-    if (USE_DYNAMIC_TEMPLATES && DYNAMIC_TEMPLATE_ID) {
+    if (useSendgridTemplates()) {
       const success = await sendTemplateEmail({
         to: params.toEmail,
         from: fromEmail,
@@ -548,11 +620,11 @@ export async function sendEmailVerificationEmail(params: {
   verifyLink: string;
   displayName?: string;
 }): Promise<{ ok: boolean; error?: string }> {
-  const fromEmail = process.env.SENDGRID_FROM_EMAIL || 'noreply@polishmypic.com';
+  const fromEmail = defaultFromEmail();
 
-  if (!process.env.SENDGRID_API_KEY) {
-    console.warn('[EMAIL] SENDGRID_API_KEY not set, verification email not sent');
-    return { ok: false, error: 'SendGrid not configured' };
+  if (!emailConfigured()) {
+    console.warn('[EMAIL] Email provider not configured, verification email not sent');
+    return { ok: false, error: 'Email not configured' };
   }
 
   const { toEmail, verifyLink, displayName } = params;
@@ -622,11 +694,11 @@ export async function sendSubscriptionUpdateEmail(params: {
   status: 'activated' | 'cancelled' | 'updated';
   effectiveDate?: string;
 }): Promise<{ ok: boolean; error?: string }> {
-  const fromEmail = process.env.SENDGRID_FROM_EMAIL || 'noreply@polishmypic.com';
+  const fromEmail = defaultFromEmail();
 
-  if (!process.env.SENDGRID_API_KEY) {
-    console.warn('[EMAIL] SENDGRID_API_KEY not set, subscription email not sent');
-    return { ok: false, error: 'SendGrid not configured' };
+  if (!emailConfigured()) {
+    console.warn('[EMAIL] Email provider not configured, subscription email not sent');
+    return { ok: false, error: 'Email not configured' };
   }
 
   const { toEmail, planName, status, effectiveDate } = params;
@@ -645,7 +717,7 @@ export async function sendSubscriptionUpdateEmail(params: {
     bodyText = `Your subscription has been updated to ${planName}${effectiveDate ? ` effective ${effectiveDate}` : ''}.`;
   }
 
-  if (USE_DYNAMIC_TEMPLATES && DYNAMIC_TEMPLATE_ID) {
+  if (useSendgridTemplates()) {
     const success = await sendTemplateEmail({
       to: toEmail,
       from: fromEmail,
@@ -680,11 +752,11 @@ export async function sendBundlePurchaseEmail(params: {
   imageCount: number;
   amount: string;
 }): Promise<{ ok: boolean; error?: string }> {
-  const fromEmail = process.env.SENDGRID_FROM_EMAIL || 'noreply@polishmypic.com';
+  const fromEmail = defaultFromEmail();
 
-  if (!process.env.SENDGRID_API_KEY) {
-    console.warn('[EMAIL] SENDGRID_API_KEY not set, bundle purchase email not sent');
-    return { ok: false, error: 'SendGrid not configured' };
+  if (!emailConfigured()) {
+    console.warn('[EMAIL] Email provider not configured, bundle purchase email not sent');
+    return { ok: false, error: 'Email not configured' };
   }
 
   const { toEmail, bundleName, imageCount, amount } = params;
@@ -692,7 +764,7 @@ export async function sendBundlePurchaseEmail(params: {
   const heading = 'Bundle Purchase Confirmed';
   const bodyText = `Thank you for your purchase!\n\nYour ${bundleName} bundle (${imageCount} images) has been added to your account. You can start enhancing your property photos right away.`;
 
-  if (USE_DYNAMIC_TEMPLATES && DYNAMIC_TEMPLATE_ID) {
+  if (useSendgridTemplates()) {
     const success = await sendTemplateEmail({
       to: toEmail,
       from: fromEmail,
