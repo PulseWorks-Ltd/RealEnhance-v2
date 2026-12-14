@@ -401,6 +401,145 @@ RealEnhance — Elevate your property photos
   return { ok: success, error: success ? undefined : 'Email sending failed' };
 }
 
+export type PasswordChangeKind = "changed" | "reset" | "set";
+
+const escapeEmailHtml = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/**
+ * Wording for the "your password was changed" security notice. Pure, so it
+ * can be tested without sending anything.
+ */
+export function buildPasswordChangedEmail(params: {
+  toEmail: string;
+  displayName?: string;
+  kind: PasswordChangeKind;
+  changedAt: Date;
+  resetPageLink: string;
+  supportEmail: string;
+}) {
+  const { toEmail, kind, changedAt, resetPageLink, supportEmail } = params;
+  const friendlyName = params.displayName || toEmail;
+  const when = changedAt.toLocaleString("en-NZ", {
+    timeZone: "Pacific/Auckland",
+    dateStyle: "long",
+    timeStyle: "short",
+  });
+  const action =
+    kind === "set" ? "A password was added to" : kind === "reset" ? "The password was reset for" : "The password was changed for";
+  const signedOut =
+    kind === "reset"
+      ? "For your security, we've signed your account out on all devices."
+      : "For your security, we've signed your account out on your other devices.";
+  const subject =
+    kind === "set" ? "A password was added to your RealEnhance account" : "Your RealEnhance password was changed";
+  const intro = `${action} your RealEnhance account (${toEmail}) on ${when} (NZ time).`;
+  const ifYou = "If you made this change, you don't need to do anything.";
+  const ifNot = `If you didn't, reset your password straight away using the button below, then email us at ${supportEmail} so we can help secure your account.`;
+
+  const text = `
+${subject}
+
+Hi ${friendlyName},
+
+${intro}
+
+${signedOut}
+
+${ifYou}
+
+${ifNot}
+Reset your password: ${resetPageLink}
+
+---
+RealEnhance
+  `.trim();
+
+  const e = escapeEmailHtml;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <h2 style="color: #2563eb;">${e(subject)}</h2>
+      <p>Hi ${e(friendlyName)},</p>
+      <p>${e(intro)}</p>
+      <p>${e(signedOut)}</p>
+      <p><strong>${e(ifYou)}</strong></p>
+      <p>${e(ifNot)}</p>
+      <div style="margin: 30px 0;">
+        <a href="${e(resetPageLink)}"
+           style="background-color: #2563eb; color: white; padding: 12px 24px;
+                  text-decoration: none; border-radius: 6px; display: inline-block;">
+          Reset Password
+        </a>
+      </div>
+      <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 30px 0;" />
+      <p style="color: #9ca3af; font-size: 12px;">
+        RealEnhance<br/>
+        If the button above doesn't work, copy and paste this link:<br/>
+        <a href="${e(resetPageLink)}" style="color: #2563eb;">${e(resetPageLink)}</a>
+      </p>
+    </div>
+  `;
+
+  return { subject, text, html, intro, signedOut, ifYou, ifNot };
+}
+
+/**
+ * Security notice sent after a password is changed, reset or added.
+ * Never throws; a failed send must not undo the password change.
+ */
+export async function sendPasswordChangedEmail(params: {
+  toEmail: string;
+  displayName?: string;
+  kind: PasswordChangeKind;
+  changedAt?: Date;
+  resetPageLink: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    if (!process.env.SENDGRID_API_KEY) {
+      console.warn('[EMAIL] SENDGRID_API_KEY not set, password changed notice not sent');
+      return { ok: false, error: 'SendGrid not configured' };
+    }
+    const fromEmail = process.env.SENDGRID_FROM_EMAIL || 'noreply@polishmypic.com';
+    const supportEmail = 'hello@pulseworks.co.nz';
+    const content = buildPasswordChangedEmail({
+      toEmail: params.toEmail,
+      displayName: params.displayName,
+      kind: params.kind,
+      changedAt: params.changedAt ?? new Date(),
+      resetPageLink: params.resetPageLink,
+      supportEmail,
+    });
+
+    if (USE_DYNAMIC_TEMPLATES && DYNAMIC_TEMPLATE_ID) {
+      const success = await sendTemplateEmail({
+        to: params.toEmail,
+        from: fromEmail,
+        notificationType: 'password_reset',
+        heading: content.subject,
+        greeting: `Hi ${params.displayName || params.toEmail},`,
+        bodyText: `${content.intro} ${content.signedOut} ${content.ifYou}`,
+        ctaText: 'Reset Password',
+        ctaUrl: params.resetPageLink,
+        additionalInfo: content.ifNot,
+        footerText: `RealEnhance\nIf the button above doesn't work, copy and paste this link: ${params.resetPageLink}`,
+      });
+      return { ok: success, error: success ? undefined : 'Email sending failed' };
+    }
+
+    const success = await sendEmail({
+      to: params.toEmail,
+      from: fromEmail,
+      subject: content.subject,
+      text: content.text,
+      html: content.html,
+    });
+    return { ok: success, error: success ? undefined : 'Email sending failed' };
+  } catch (err: any) {
+    console.error('[EMAIL] password changed notice failed', err);
+    return { ok: false, error: err?.message || 'Email sending failed' };
+  }
+}
+
 /**
  * Send an email verification email
  */
