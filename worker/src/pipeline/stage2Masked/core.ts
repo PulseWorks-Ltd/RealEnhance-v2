@@ -4157,7 +4157,7 @@ export async function geminiLineUnderColumns(original: Buffer, staged: Buffer, f
   return diff;
 }
 
-export async function seamUnderFurniture(original: Buffer, staged: Buffer, furniture: Uint8Array, w: number, h: number): Promise<FloatingRun[]> {
+export async function seamUnderFurniture(original: Buffer, staged: Buffer, furniture: Uint8Array, w: number, h: number, dropped?: Array<FloatingRun & { gapTex: number; wallTex: number }>): Promise<FloatingRun[]> {
   const W = 800, H = Math.max(8, Math.round((W * h) / w));
   const line = await realFloorLine(await sharp(original).removeAlpha().resize(W, H, { fit: "fill" }).png().toBuffer(), W, H);
   const mk = await sharp(Buffer.from(furniture.map((v) => (v ? 255 : 0))), { raw: { width: w, height: h, channels: 1 } })
@@ -4188,8 +4188,47 @@ export async function seamUnderFurniture(original: Buffer, staged: Buffer, furni
     }
     x = end + 1;
   }
-  return runs;
+  if (!runs.length || !SEAM_FLOOR_EDGE_CHECK) return runs;
+  // A change of flooring is not the wall (Dec 2026, job_4ad86fdf and its retry
+  // job_979f2147): the "real floor line" there was the timber-to-carpet edge
+  // in front of a free-standing sofa, so three good stagings were thrown away
+  // as "floating" and the retry moved all the furniture. Under a real float
+  // the real photo shows smooth painted wall in the gap between the furniture
+  // and the line; here it showed textured carpet (4.75-5.75 against the
+  // photo's wall 0.75). Such a run is dropped (and reported in `dropped`).
+  const tO = await textureMap(await sharp(original).removeAlpha().resize(W, H, { fit: "fill" }).png().toBuffer(), W, H);
+  const median = (v: number[]) => { v.sort((a, b) => a - b); return v[v.length >> 1] ?? 0; };
+  // The photo's own wall, just above its floor line (the lines near the
+  // bottom of the photo left out: they are rarely a wall).
+  const wallCols: number[] = [];
+  for (let x = 0; x < W; x += 2) {
+    const f = line[x];
+    if (f < 0 || f > H * 0.9) continue;
+    const v: number[] = [];
+    for (let y = Math.max(0, f - Math.round(H * 0.08)); y <= f - Math.round(H * 0.015); y++) v.push(tO[y * W + x]);
+    if (v.length) wallCols.push(median(v));
+  }
+  const wallTex = wallCols.length >= 20 ? median(wallCols) : Infinity;
+  const kept: FloatingRun[] = [];
+  for (const r of runs) {
+    const gap: number[] = [];
+    for (let c = Math.round((r.x1Pct / 100) * W); c < Math.min(W, Math.round((r.x2Pct / 100) * W)); c++) {
+      let low = -1; for (let y = H - 1; y >= 0; y--) if (isF(c, y)) { low = y; break; }
+      if (low < 0 || line[c] < 0) continue;
+      for (let y = low + 1; y <= line[c] - Math.round(H * 0.015); y++) if (!isF(c, y)) gap.push(tO[y * W + c]);
+    }
+    const gapTex = median(gap);
+    if (gap.length >= 200 && gapTex >= Math.max(SEAM_FLOOR_EDGE_MIN_TEX, wallTex * SEAM_FLOOR_EDGE_WALL_RATIO)) {
+      dropped?.push({ ...r, gapTex: +gapTex.toFixed(2), wallTex: +wallTex.toFixed(2) });
+    } else kept.push(r);
+  }
+  return kept;
 }
+// The floor-edge test above: on unless STAGE2_SEAM_FLOOR_EDGE_CHECK=off. The
+// gap must be at least this textured, and this many times the photo's wall.
+export const SEAM_FLOOR_EDGE_CHECK = String(process.env.STAGE2_SEAM_FLOOR_EDGE_CHECK ?? "on").trim().toLowerCase() !== "off";
+export const SEAM_FLOOR_EDGE_MIN_TEX = Number(process.env.STAGE2_SEAM_FLOOR_EDGE_MIN_TEX || 3);
+export const SEAM_FLOOR_EDGE_WALL_RATIO = Number(process.env.STAGE2_SEAM_FLOOR_EDGE_WALL_RATIO || 3);
 
 // ── Carry-over placement check (Nov 2026) ──────────────────────────────────
 // Did Gemini put the furniture where our code placed it? Compared on the main

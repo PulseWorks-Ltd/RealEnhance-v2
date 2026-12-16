@@ -1825,7 +1825,12 @@ export async function runMaskedStage2Job(p: {
         // than the real one, read from Gemini's floor line under it (see
         // seamUnderFurniture) — the leg-bottom check can be fooled.
         if (!row.floatingCheck.floating && SEAM_UNDER_CHECK) {
-          const under = await seamUnderFurniture(original, ctx.staged, floatFloor, w, h).catch(() => [] as any[]);
+          const flooringEdges: any[] = [];
+          const under = await seamUnderFurniture(original, ctx.staged, floatFloor, w, h, flooringEdges).catch(() => [] as any[]);
+          if (flooringEdges.length) {
+            (row.floatingCheck as any).flooringEdgeNotWall = flooringEdges;
+            p.log?.(`[${ctx.name}] not floating: ${flooringEdges.map((r: any) => `x ${r.x1Pct}-${r.x2Pct}%`).join("; ")} — the "floor line" there is a change of flooring, not the wall (real photo textured like floor under the furniture: ${flooringEdges.map((r: any) => r.gapTex).join(", ")} vs wall ${flooringEdges[0].wallTex})`);
+          }
           if (under.length) {
             row.floatingCheck = { floating: true, runs: under, fromGeminiFloorLine: true };
             p.warn?.(`[${ctx.name}] Gemini's floor line under furniture is higher than the real one: ${under.map((r: any) => `x ${r.x1Pct}-${r.x2Pct}% by ${r.gapPct}%`).join("; ")} — the furniture there would float`);
