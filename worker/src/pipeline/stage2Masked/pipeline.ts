@@ -370,6 +370,9 @@ export function isLayoutOrTransientFailure(reason: string): boolean {
 // Use the relit final (real room + blend lighting) even when Gemini's checked
 // blend passes. Off by default: photos that pass today keep their result.
 const FINAL_RELIT_ALWAYS = ["on", "1", "true", "yes"].includes(String(process.env.STAGE2_FINAL_RELIT_ALWAYS || "").trim().toLowerCase());
+// Re-stage straight away (no trace) when Gemini's picture moved too far to line
+// up. STAGE2_EARLY_RESHAPE_EXIT=off turns it off.
+export const EARLY_RESHAPE_EXIT = String(process.env.STAGE2_EARLY_RESHAPE_EXIT ?? "on").trim().toLowerCase() !== "off";
 // Floating furniture: try lining the pieces up with the real floor (see the
 // skirting line-up) before re-staging. STAGE2_FLOAT_LINE_UP=off turns it off.
 const FLOAT_LINE_UP = String(process.env.STAGE2_FLOAT_LINE_UP ?? "on").trim().toLowerCase() !== "off";
@@ -1623,6 +1626,19 @@ export async function runMaskedStage2Job(p: {
           row.livingDoor.restageHints = livingDoor.restageHints;
           placementRejected = true;
         }
+      }
+      // Moved too far to line up (see the line-up before tracing): this
+      // attempt is a re-stage whatever the trace finds — the check after the
+      // trace marks the room reshaped, and the later line-up retry uses the
+      // same numbers, so it can't rescue it. Decide now and skip the trace and
+      // everything after it (Dec 2026, job_6a4ff000: three attempts each
+      // paid ~US$0.53 and ~40 s of tracing before the same verdict).
+      // STAGE2_EARLY_RESHAPE_EXIT=off restores tracing these.
+      if (!placementRejected && EARLY_RESHAPE_EXIT && row.prealign?.lined === false) {
+        p.warn?.(`[${ctx.name}] Gemini's picture moved too far to line up (zoom ${row.cameraAlignment?.scale}, shift ${row.cameraAlignment?.shiftPct}%, empty strip ${row.prealign.emptyStripPct}%) — room reshaped; re-staging (trace and blend skipped)`);
+        row.framingCheck = { framingChanged: true, reason: "camera moved too far to line up", decidedBeforeTrace: true };
+        reasons.push("room reshaped");
+        placementRejected = true;
       }
       if (!placementRejected) {
         let layers = await traceLayers(ctx);
