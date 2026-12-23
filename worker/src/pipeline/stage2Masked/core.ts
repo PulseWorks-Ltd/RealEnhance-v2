@@ -2224,11 +2224,44 @@ export function buildHarmonisePrompt(roomType: string, opts: { completeCutPieces
 // bright), the broad lighting there is taken from the blend while the fine
 // texture stays the original's — so the carpet stays crisp and Gemini's
 // mottling doesn't come through. Darkening only, so nothing can appear.
+// Where a sun patch may never be taken: everything above a band just below the
+// real floor line (skirting, wall), plus `extra` (floor over the real wall).
+// floorY: per column, the real floor line's row (-1 = unknown: column left
+// alone). Sun lies on open floor, not on the skirting.
+export function sunPatchNoGoMask(floorY: Int32Array, w: number, h: number, marginPx: number, extra: Uint8Array | null = null): Uint8Array {
+  const m = new Uint8Array(w * h);
+  for (let x = 0; x < w; x++) {
+    const fy = floorY[x];
+    if (fy < 0) continue;
+    const stop = Math.min(h, fy + marginPx);
+    for (let y = 0; y < stop; y++) m[y * w + x] = 1;
+  }
+  if (extra && extra.length === m.length) for (let i = 0; i < m.length; i++) if (extra[i]) m[i] = 1;
+  return m;
+}
+export const SUN_PATCH_FLOOR_GUARD = String(process.env.STAGE2_SUN_PATCH_FLOOR_GUARD ?? "on").trim().toLowerCase() !== "off";
 export const SUN_PATCH_MIN_BRIGHTNESS = Number(process.env.SUN_PATCH_MIN_BRIGHTNESS || 1.25);
-export async function removeSunPatches(safe: Buffer, harmonised: Buffer, solidPng: Buffer, corePng: Buffer, zonePng: Buffer) {
+// noPatch (same size as `safe`): pixels that are never a sun patch — the
+// skirting and wall above the real floor line, and wherever Gemini's floor
+// runs over the real wall (see sunPatchNoGoMask). Dec 2026, job_40e2de27: the
+// white skirting beside dark carpet read as "bright, darker in the blend" (the
+// blend drew its skirting 2-3% higher) and was darkened from 161 to 95.
+export async function removeSunPatches(safe: Buffer, harmonised: Buffer, solidPng: Buffer, corePng: Buffer, zonePng: Buffer, noGo: { mask: Uint8Array; w: number; h: number } | null = null) {
   const meta = await sharp(safe).metadata();
   const fw = meta.width || 0, fh = meta.height || 0;
   const N = fw * fh;
+  // The no-go mask is made at the pipeline's size; the composite can differ.
+  let noPatch: Uint8Array | null = null;
+  if (noGo && noGo.mask.length === noGo.w * noGo.h) {
+    if (noGo.w === fw && noGo.h === fh) noPatch = noGo.mask;
+    else {
+      const px = Buffer.alloc(noGo.mask.length);
+      for (let i = 0; i < px.length; i++) px[i] = noGo.mask[i] ? 255 : 0;
+      const r = await sharp(px, { raw: { width: noGo.w, height: noGo.h, channels: 1 } }).resize(fw, fh, { fit: "fill", kernel: sharp.kernel.nearest }).grayscale().raw().toBuffer();
+      noPatch = new Uint8Array(N);
+      for (let i = 0; i < N; i++) noPatch[i] = r[i] > 127 ? 1 : 0;
+    }
+  }
   const u = fw / 1000;
   const [A, H, solidA, coreA, zoneHard] = await Promise.all([
     sharp(safe).removeAlpha().raw().toBuffer(),
@@ -2289,6 +2322,7 @@ export async function removeSunPatches(safe: Buffer, harmonised: Buffer, solidPn
     const i = qy * q * fw + qx * q, k = qy * qw + qx;
     if (coreA[i] > 128) continue;
     if (zoneHard[i] >= 128 || solidA[i] >= 128) near[k] = 1;
+    if (noPatch && noPatch[i]) continue;
     const a0 = aW[i * 3], a1 = aW[i * 3 + 1], a2 = aW[i * 3 + 2];
     const h0 = hW[i * 3], h1 = hW[i * 3 + 1], h2 = hW[i * 3 + 2];
     const la = (a0 + a1 + a2) / 3, lh = (h0 + h1 + h2) / 3;
@@ -2322,11 +2356,19 @@ export async function removeSunPatches(safe: Buffer, harmonised: Buffer, solidPn
     .grayscale()
     .raw()
     .toBuffer();
+  // The no-go area also stops the grown, softened region reaching into it.
+  let noGoSoft: Buffer | null = null;
+  if (noPatch) {
+    const ng = Buffer.alloc(N);
+    for (let i = 0; i < N; i++) ng[i] = noPatch[i] ? 255 : 0;
+    noGoSoft = await sharp(ng, { raw: { width: fw, height: fh, channels: 1 } }).blur(Math.max(1, 2 * u)).grayscale().raw().toBuffer();
+    for (let i = 0; i < N; i++) if (noPatch[i]) noGoSoft[i] = 255;
+  }
   const out = Buffer.from(A);
   // The bright patch itself (original clearly brighter than the blend's light).
   const patch = Buffer.alloc(N, 0);
   for (let i = 0; i < N; i++) {
-    const m = (regionSoft[i] / 255) * (1 - coreA[i] / 255);
+    const m = (regionSoft[i] / 255) * (1 - coreA[i] / 255) * (noGoSoft ? 1 - noGoSoft[i] / 255 : 1);
     if (m <= 0) continue;
     const la = aS[i * 3] + aS[i * 3 + 1] + aS[i * 3 + 2], lh = hW[i * 3] + hW[i * 3 + 1] + hW[i * 3 + 2];
     if (m > 0.5 && solidA[i] < 128 && la > lh * 1.15) patch[i] = 255;

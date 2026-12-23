@@ -134,6 +134,8 @@ import {
   undoneOverlay,
   compositeLayers,
   removeSunPatches,
+  sunPatchNoGoMask,
+  SUN_PATCH_FLOOR_GUARD,
   compositeHarmonise,
   checkStructureRetained,
   checkBlend,
@@ -1165,16 +1167,21 @@ export async function harmonise(ctx: MaskedContext, layers: TraceLayers) {
   for (let i = 0; i < hZone.length; i++) if (tSolid[i]) hZone[i] = 0;
   // Walls: shadows only right beside a kept piece (see WALL_SHADOW_REACH_PCT).
   let wallShadowTrimmedPct = 0;
-  if (WALL_SHADOW_REACH_PCT > 0) {
+  // The real floor line per column (-1 = not found), for the wall-shadow trim
+  // and the sun-patch guard.
+  let floorY: Int32Array | null = null;
+  if (WALL_SHADOW_REACH_PCT > 0 || SUN_PATCH_FLOOR_GUARD) {
     const FW = Math.min(800, w), FH = Math.max(8, Math.round((FW * h) / w));
     const lo = await realFloorLine(await sharp(original).removeAlpha().resize(FW, FH, { fit: "fill" }).png().toBuffer(), FW, FH).catch(() => null);
     if (lo) {
-      const floorY = new Int32Array(w);
+      floorY = new Int32Array(w);
       for (let x = 0; x < w; x++) { const v = lo[Math.min(FW - 1, Math.round((x / w) * (FW - 1)))]; floorY[x] = v < 0 ? -1 : Math.round((v / FH) * h); }
-      const t = trimWallShadowZone(hZone, tightFloor, floorY, w, h, Math.round((w * WALL_SHADOW_REACH_PCT) / 100));
-      hZone = t.zone;
-      wallShadowTrimmedPct = t.trimmedPct;
     }
+  }
+  if (WALL_SHADOW_REACH_PCT > 0 && floorY) {
+    const t = trimWallShadowZone(hZone, tightFloor, floorY, w, h, Math.round((w * WALL_SHADOW_REACH_PCT) / 100));
+    hZone = t.zone;
+    wallShadowTrimmedPct = t.trimmedPct;
   }
   const affected = new Uint8Array(w * h);
   for (let i = 0; i < affected.length; i++) affected[i] = tSolid[i] | hZone[i];
@@ -1202,14 +1209,6 @@ export async function harmonise(ctx: MaskedContext, layers: TraceLayers) {
     // staged furniture) protects the furniture from floor shadow/sun steps.
     const furnPng = safeRes.furnitureAlphaPng;
     save(ctx, "9_furniture_alpha.png", furnPng);
-    const sun = await removeSunPatches(safeFinal, harmRaw!, tSolidPng, furnPng, hZonePng);
-    row.harmonise.sunPatchPctOfImage = sun.regionPctOfImage;
-    if (sun.regionMask) {
-      save(ctx, "9_sun_patch_region.png", sun.regionMask);
-      const m = await sharp(sun.regionMask).resize(w, h, { fit: "fill" }).grayscale().raw().toBuffer();
-      sunPatchMask = new Uint8Array(w * h);
-      for (let i = 0; i < w * h; i++) sunPatchMask[i] = m[i] > 0 ? 1 : 0;
-    }
     // Where Gemini's blend (or its staging) shows floor over the real wall,
     // its "darker" pixels are floor, not shadow: nothing is borrowed there
     // (Oct 2026, job_609fbe6a: a blurred grey panel on the real wall).
@@ -1226,6 +1225,19 @@ export async function harmonise(ctx: MaskedContext, layers: TraceLayers) {
         row.harmonise.floorOverWallPctOfImage = +(ratioOf(noBorrow) * 100).toFixed(2);
         save(ctx, "9_floor_over_wall.png", noShadowPng);
       }
+    }
+    // Sun patches only on open floor: never the skirting or wall above the
+    // real floor line, nor where Gemini's floor runs over the real wall.
+    const noPatch = SUN_PATCH_FLOOR_GUARD && floorY
+      ? sunPatchNoGoMask(floorY, w, h, Math.max(2, Math.round(h * 0.015)), noBorrow)
+      : null;
+    const sun = await removeSunPatches(safeFinal, harmRaw!, tSolidPng, furnPng, hZonePng, noPatch ? { mask: noPatch, w, h } : null);
+    row.harmonise.sunPatchPctOfImage = sun.regionPctOfImage;
+    if (sun.regionMask) {
+      save(ctx, "9_sun_patch_region.png", sun.regionMask);
+      const m = await sharp(sun.regionMask).resize(w, h, { fit: "fill" }).grayscale().raw().toBuffer();
+      sunPatchMask = new Uint8Array(w * h);
+      for (let i = 0; i < w * h; i++) sunPatchMask[i] = m[i] > 0 ? 1 : 0;
     }
     if (RELIGHT_FINAL) {
       // Real room + furniture, with only the blend's lighting laid on top
