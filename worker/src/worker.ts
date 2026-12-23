@@ -106,7 +106,7 @@ import { isCancelled } from "./utils/cancel";
 import { getStagingProfile } from "./utils/groups";
 import { publishImage, publishThumbnailVariant, type PublishResult } from "./utils/publish";
 import { createDebugSignedUrl, isDebugImageUrlLoggingEnabled, logBaselineImageUrl, trackDebugUpload, flushDebugUploads, maskedDebugSaver, readMaskedDebugText } from "./utils/debugImageUrls";
-import { loadReusablePlan } from "./pipeline/roomBriefReuse";
+import { loadReusablePlan, lessonsFromFailedJob } from "./pipeline/roomBriefReuse";
 import {
   runMaskedStage2Job,
   doorsFromStructuralBaseline,
@@ -114,7 +114,7 @@ import {
   maskedStage2DebugUploadEnabled,
 } from "./pipeline/stage2Masked/pipeline";
 import { MAX_RESTAGES as MASKED_STAGE2_MAX_RESTAGES } from "./pipeline/stage2Masked/core";
-import { EXTRA_RESTAGES as MASKED_STAGE2_EXTRA_RESTAGES } from "./pipeline/stage2Masked/pipeline";
+import { EXTRA_RESTAGES as MASKED_STAGE2_EXTRA_RESTAGES, REPLAN_ON_REPEAT } from "./pipeline/stage2Masked/pipeline";
 import { remapBaselineForCrop } from "./pipeline/stage2Masked/nearWallStrip";
 import { downloadToTemp } from "./utils/remote";
 import { isTerminalStatus, safeWriteJobStatus } from "./utils/statusUtils";
@@ -7289,11 +7289,17 @@ async function handleEnhanceJob(payload: EnhanceJobPayload) {
         // Keep the original job's furniture plan unless the retry note asks
         // for layout changes (see roomBriefReuse.ts).
         let reusedPlan: any = null;
+        let parentLessons: string[] = [];
         {
           const parentId = String((payload as any).retryParentJobId || "").trim();
           if (parentId) {
             try {
               const parentRec: any = await getJob(parentId).catch(() => null);
+              // The original job failed because its bed plan made Gemini change
+              // the room: plan again with that lesson instead of reusing the plan
+              // (or planning blind). See lessonsFromFailedJob.
+              if (REPLAN_ON_REPEAT) parentLessons = lessonsFromFailedJob(parentRec?.stage2Masked, retryRoomType);
+              if (parentLessons.length) nLog("[RETRY_PLAN_LESSONS]", { jobId: payload.jobId, parentJobId: parentId, lessons: parentLessons });
               const decision = await loadReusablePlan({
                 note: (payload as any).retryInstructions,
                 roomType: retryRoomType,
@@ -7302,7 +7308,7 @@ async function handleEnhanceJob(payload: EnhanceJobPayload) {
                 parentStagingStyle: parentRec?.payload?.options?.stagingStyle ?? parentRec?.options?.stagingStyle ?? null,
                 readParentFile: (name) => readMaskedDebugText(parentId, name),
               });
-              if (decision.reuse) reusedPlan = decision.brief;
+              if (decision.reuse && !parentLessons.length) reusedPlan = decision.brief;
               nLog("[RETRY_PLAN_REUSE]", { jobId: payload.jobId, parentJobId: parentId, reused: decision.reuse, ...(decision.reuse ? { from: decision.from } : { reason: decision.reason }) });
             } catch (err: any) {
               nLog("[RETRY_PLAN_REUSE]", { jobId: payload.jobId, parentJobId: parentId, reused: false, reason: `error: ${err?.message || String(err)}` });
@@ -7315,8 +7321,10 @@ async function handleEnhanceJob(payload: EnhanceJobPayload) {
           jobId: payload.jobId,
           doors: async () => doorsFromStructuralBaseline(stage2OnlyStructuralBaseline || await resolveStructuralBaselineForValidation("stage2_masked_door_check")),
           maxRestages: MASKED_STAGE2_MAX_RESTAGES,
-          stage: (attempt, hints, input) =>
+          planFeedback: parentLessons.length ? parentLessons : null,
+          stage: (attempt, hints, input, plan) =>
             runStage2GenerationAttempt(input?.path ?? basePath, {
+              roomBriefFeedback: plan?.feedback ?? null,
               roomType: retryRoomType,
               sceneType: "interior",
               structuralBaseline: input ? remapBaselineForCrop(stage2OnlyStructuralBaseline, input.crop) : stage2OnlyStructuralBaseline,
@@ -11642,8 +11650,9 @@ async function handleEnhanceJob(payload: EnhanceJobPayload) {
             ? async () => doorsFromStructuralBaseline(await resolveStructuralBaselineForValidation("stage2_masked_door_check"))
             : doorsFromStructuralBaseline(stage2MainStructuralBaseline),
           maxRestages: MASKED_STAGE2_MAX_RESTAGES,
-          stage: (attempt, hints, input) =>
+          stage: (attempt, hints, input, plan) =>
             runStage2GenerationAttempt(input?.path ?? stage2InputResolved, {
+              roomBriefFeedback: plan?.feedback ?? null,
               roomType: String(stage2MainRoomType),
               sceneType: "interior",
               profile,

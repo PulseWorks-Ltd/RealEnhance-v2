@@ -1,0 +1,298 @@
+{
+ "job_40e2de27": {
+  "ok": false,
+  "attempts": 3,
+  "reasons": [
+   "room changed to fit the furniture"
+  ],
+  "reports": [
+   {
+    "attempt": 1,
+    "outcome": "re-stage (bed against a door wall or window)",
+    "reasonsList": [
+     "bed against a door wall or window"
+    ],
+    "bedWall": {
+     "plannedWall": "the plain wall on the right of the photo",
+     "wrongWall": false,
+     "answer": {
+      "bedPresent": "yes",
+      "onPlannedWall": "yes",
+      "headboardWall": "the wall on the right side of the room"
+     }
+    }
+   },
+   {
+    "attempt": 2,
+    "outcome": "re-stage (room changed to fit the furniture)",
+    "reasonsList": [
+     "room changed to fit the furniture"
+    ],
+    "bedWall": {
+     "plannedWall": "the plain wall on the right of the photo",
+     "wrongWall": false,
+     "answer": {
+      "bedPresent": "yes",
+      "onPlannedWall": "yes",
+      "headboardWall": "the plain wall on the right"
+     }
+    },
+    "floorMovedCheck": {
+     "moved": true,
+     "longestRunPct": 8,
+     "movedColsPct": 0,
+     "checkedColsPct": 41.6,
+     "maxRisePct": 12.7,
+     "texture": {
+      "floorO": 3.25,
+      "wallO": 0.75,
+      "floorS": 3,
+      "textured": true
+     },
+     "besideFurniture": [
+      {
+       "x1Pct": 79.5,
+       "x2Pct": 87.5,
+       "widthPct": 8,
+       "dyPct": -12.7
+      }
+     ],
+     "atXPct": [
+      80,
+      88
+     ]
+    },
+    "skirtingBeside": {
+     "runs": [
+      {
+       "x1Pct": 79.5,
+       "x2Pct": 87.5,
+       "widthPct": 8,
+       "dyPct": -12.7
+      }
+     ],
+     "checkedColsPct": 20.6
+    }
+   },
+   {
+    "attempt": 3,
+    "outcome": "FAILED after re-stage (room changed to fit the furniture)",
+    "reasonsList": [
+     "room changed to fit the furniture"
+    ],
+    "bedWall": {
+     "plannedWall": "the plain wall on the right of the photo",
+     "wrongWall": false,
+     "answer": {
+      "bedPresent": "yes",
+      "onPlannedWall": "yes",
+      "headboardWall": "the plain wall on the right side of the room"
+     }
+    },
+    "floorMovedCheck": {
+     "moved": true,
+     "longestRunPct": 7.6,
+     "movedColsPct": 0.1,
+     "checkedColsPct": 43.3,
+     "maxRisePct": 12.1,
+     "atXPct": [
+      80,
+      88
+     ],
+     "texture": {
+      "floorO": 3.25,
+      "wallO": 0.75,
+      "floorS": 2.25,
+      "textured": true
+     },
+     "besideFurniture": [
+      {
+       "x1Pct": 79.9,
+       "x2Pct": 87.5,
+       "widthPct": 7.6,
+       "dyPct": -12.1
+      }
+     ]
+    },
+    "skirtingBeside": {
+     "runs": [
+      {
+       "x1Pct": 79.9,
+       "x2Pct": 87.5,
+       "widthPct": 7.6,
+       "dyPct": -12.1
+      }
+     ],
+     "checkedColsPct": 22.9
+    }
+   }
+  ]
+ },
+ "job_6a4ff000": {
+  "ok": false,
+  "attempts": 3,
+  "reasons": null,
+  "reports": [
+   {
+    "attempt": 1,
+    "outcome": "re-stage (room reshaped)",
+    "reasonsList": [
+     "room reshaped"
+    ],
+    "bedWall": {
+     "plannedWall": "the plain wall on the left of the photo",
+     "wrongWall": false,
+     "answer": {
+      "bedPresent": "yes",
+      "onPlannedWall": "yes",
+      "headboardWall": "the plain wall on the left of the room"
+     }
+    },
+    "floorMovedCheck": {
+     "moved": true,
+     "longestRunPct": 4.4,
+     "movedColsPct": 0.4,
+     "checkedColsPct": 46.3,
+     "maxRisePct": 11.6,
+     "atXPct": [
+      66,
+      71
+     ],
+     "texture": {
+      "floorO": 4,
+      "wallO": 0.75,
+      "floorS": 3.75,
+      "textured": true
+     },
+     "besideFurniture": [
+      {
+       "x1Pct": 66.4,
+       "x2Pct": 70.8,
+       "widthPct": 4.4,
+       "dyPct": -11.6
+      },
+      {
+       "x1Pct": 70.8,
+       "x2Pct": 75,
+       "widthPct": 4.3,
+       "dyPct": -13.9
+      }
+     ]
+    },
+    "skirtingBeside": {
+     "runs": [
+      {
+       "x1Pct": 66.4,
+       "x2Pct": 70.8,
+       "widthPct": 4.4,
+       "dyPct": -11.6
+      },
+      {
+       "x1Pct": 70.8,
+       "x2Pct": 75,
+       "widthPct": 4.3,
+       "dyPct": -13.9
+      }
+     ],
+     "checkedColsPct": 17.5
+    }
+   },
+   {
+    "attempt": 2,
+    "outcome": "re-stage (room reshaped)",
+    "reasonsList": [
+     "room reshaped"
+    ],
+    "bedWall": {
+     "plannedWall": "the plain wall on the left of the photo",
+     "wrongWall": false,
+     "answer": {
+      "bedPresent": "yes",
+      "onPlannedWall": "yes",
+      "headboardWall": "the plain wall on the left side of the room"
+     }
+    },
+    "floorMovedCheck": {
+     "moved": true,
+     "longestRunPct": 9.8,
+     "movedColsPct": 9.8,
+     "checkedColsPct": 51.4,
+     "maxRisePct": 15.1,
+     "atXPct": [
+      0,
+      10
+     ],
+     "texture": {
+      "floorO": 4,
+      "wallO": 0.75,
+      "floorS": 3.5,
+      "textured": true
+     }
+    },
+    "skirtingBeside": {
+     "runs": [
+      {
+       "x1Pct": 66.3,
+       "x2Pct": 70.4,
+       "widthPct": 4.1,
+       "dyPct": -14.1
+      }
+     ],
+     "checkedColsPct": 17.3
+    }
+   },
+   {
+    "attempt": 3,
+    "outcome": "FAILED after re-stage (room reshaped)",
+    "reasonsList": [
+     "room reshaped"
+    ],
+    "bedWall": {
+     "plannedWall": "the plain wall on the left of the photo",
+     "wrongWall": false,
+     "answer": {
+      "bedPresent": "yes",
+      "onPlannedWall": "yes",
+      "headboardWall": "the plain wall on the left side of the room"
+     }
+    },
+    "floorMovedCheck": {
+     "moved": true,
+     "longestRunPct": 3.5,
+     "movedColsPct": 0,
+     "checkedColsPct": 48.6,
+     "maxRisePct": 14.7,
+     "texture": {
+      "floorO": 4,
+      "wallO": 0.75,
+      "floorS": 3.25,
+      "textured": true
+     },
+     "besideFurniture": [
+      {
+       "x1Pct": 67.4,
+       "x2Pct": 70.9,
+       "widthPct": 3.5,
+       "dyPct": -14.7
+      }
+     ],
+     "atXPct": [
+      67,
+      71
+     ]
+    },
+    "skirtingBeside": {
+     "runs": [
+      {
+       "x1Pct": 67.4,
+       "x2Pct": 70.9,
+       "widthPct": 3.5,
+       "dyPct": -14.7
+      }
+     ],
+     "checkedColsPct": 14.6
+    }
+   }
+  ]
+ }
+}

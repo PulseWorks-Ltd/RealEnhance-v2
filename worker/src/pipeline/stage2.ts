@@ -670,6 +670,8 @@ export async function runStage2GenerationAttempt(
     roomBriefSkipPrefetch?: boolean;
     /** Manual retry: the original job's plan, used instead of making a new one (see roomBriefReuse.ts). */
     reuseRoomBrief?: RoomBrief | null;
+    /** Lessons from failed stagings of this photo: make a NEW plan with them (see failedPlanFeedback). Wins over reuseRoomBrief. */
+    roomBriefFeedback?: string[] | null;
     maxOutputTokens?: number;
     tightenLevel?: TightenLevel;
     legacyStrictPrompt?: boolean;
@@ -1007,16 +1009,20 @@ The camera viewpoint, lens perspective, and framing of the image must remain exa
   let roomBriefUsed: RoomBrief | null = null;
   let roomBriefFallbackReason: string | null = null;
   if (roomBriefEnabled() && resolvedPromptMode === "full" && scene !== "exterior") {
-    const briefRes = opts.reuseRoomBrief
-      ? { ok: true as const, brief: opts.reuseRoomBrief, issues: [] as string[], usage: [] as any[] }
+    const feedback = (opts.roomBriefFeedback || []).filter(Boolean);
+    const reuse = feedback.length ? null : opts.reuseRoomBrief;
+    const briefRes = reuse
+      ? { ok: true as const, brief: reuse, issues: [] as string[], usage: [] as any[] }
       : await getRoomBriefCached({
           jobId: opts.jobId,
           imagePath: basePath,
           roomType: canonicalRoomType,
           styleDescription: nanoRoomProgramGuidance.style,
-          skipPrefetch: Boolean(opts.roomBriefSkipPrefetch),
+          skipPrefetch: Boolean(opts.roomBriefSkipPrefetch) || feedback.length > 0,
+          ...(feedback.length ? { feedback } : {}),
         });
-    if (opts.reuseRoomBrief) console.log("[ROOM_BRIEF_REUSED]", JSON.stringify({ jobId: opts.jobId, attempt: attemptNumber }));
+    if (reuse) console.log("[ROOM_BRIEF_REUSED]", JSON.stringify({ jobId: opts.jobId, attempt: attemptNumber }));
+    if (feedback.length) console.log("[ROOM_BRIEF_REPLANNED]", JSON.stringify({ jobId: opts.jobId, attempt: attemptNumber, ok: briefRes.ok, feedback }));
     for (const u of briefRes.usage) {
       console.log("[ROOM_BRIEF_USAGE]", JSON.stringify({ jobId: opts.jobId, ...u }));
     }

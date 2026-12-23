@@ -14,7 +14,7 @@
 //                    the real doorways?
 
 import { RELIGHT_FINAL, compositeRelight } from "./relight";
-import { roomAllowsEmptyLayout, roomIsLightStaging } from "../roomBrief";
+import { roomAllowsEmptyLayout, roomIsLightStaging, failedPlanFeedback } from "../roomBrief";
 
 // Pieces that stand on the floor. A plain kitchen whose plan has none of
 // these is styled on its benches only.
@@ -355,6 +355,33 @@ export function sameRoomChangeAgain(prev: any, cur: any): boolean {
   ].filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && b > a);
   const A = spans(prev), B = spans(cur);
   return A.some(([a1, a2]) => B.some(([b1, b2]) => Math.min(a2, b2) - Math.max(a1, b1) >= 0.5 * Math.min(a2 - a1, b2 - b1)));
+}
+
+// Re-plan when Gemini followed the bed plan twice and changed the room the
+// same way both times (Dec 2026, job_40e2de27: a double across a narrow room,
+// the right wall pushed back on every staging; the job gave up and the manual
+// retry's fresh plan picked another impossible wall). Bedrooms only: the bed
+// check says which wall the bed went on. STAGE2_REPLAN_ON_REPEAT=off turns it
+// off; STAGE2_REPLAN_EXTRA_ATTEMPT=off stops the one staging beyond the usual
+// limit (the new plan is then used only if a staging is left).
+export const REPLAN_ON_REPEAT = String(process.env.STAGE2_REPLAN_ON_REPEAT ?? "on").trim().toLowerCase() !== "off";
+const REPLAN_EXTRA_ATTEMPT = String(process.env.STAGE2_REPLAN_EXTRA_ATTEMPT ?? "on").trim().toLowerCase() !== "off";
+
+/** Planner lessons when the last two stagings followed the bed plan and changed the room the same way; else null. */
+export function replanFeedbackFor(prev: any, cur: any): string[] | null {
+  const followed = (r: any) => String(r?.bedWall?.answer?.onPlannedWall || "").trim().toLowerCase() === "yes"
+    && String(r?.bedWall?.answer?.bedPresent || "").trim().toLowerCase() === "yes"
+    && Boolean(String(r?.bedWall?.plannedWall || "").trim());
+  if (!followed(prev) || !followed(cur)) return null;
+  if (String(prev.bedWall.plannedWall).trim() !== String(cur.bedWall.plannedWall).trim()) return null;
+  const has = (r: any, reason: string) => Array.isArray(r?.reasonsList) && r.reasonsList.includes(reason);
+  const reshaped = has(prev, "room reshaped") && has(cur, "room reshaped");
+  if (!reshaped && !sameRoomChangeAgain(prev, cur)) return null;
+  return failedPlanFeedback({
+    bedWall: cur.bedWall.plannedWall,
+    how: reshaped ? "room reshaped" : "room changed",
+    atXPct: reshaped ? null : cur.floorMovedCheck?.atXPct ?? null,
+  });
 }
 
 export function isLayoutOrTransientFailure(reason: string): boolean {
@@ -1434,7 +1461,11 @@ export async function runMaskedStage2Job(p: {
   // the "keep this doorway clear" notes for a re-stage. `input` is the picture
   // to stage when it isn't inputPath (a near-wall strip was cut off): stage
   // that file, with window/door positions moved by input.crop.
-  stage: (attempt: number, hints: string[], input?: { path: string; crop: NearWallCrop }) => Promise<string>;
+  // `plan.feedback`: make a NEW room plan with these lessons (see replanFeedbackFor).
+  stage: (attempt: number, hints: string[], input?: { path: string; crop: NearWallCrop }, plan?: { feedback: string[] }) => Promise<string>;
+  // Lessons from an earlier job on this photo (manual retry after a failed
+  // job — see lessonsFromFailedJob): every attempt plans with them.
+  planFeedback?: string[] | null;
   outputPathFor: (attempt: number) => string;
   workDir: string;
   // Optional: called with each attempt's work folder (debug uploads).
@@ -1477,12 +1508,18 @@ export async function runMaskedStage2Job(p: {
     ? askReflectiveSurfaces(p.inputPath, p.jobId).catch(() => null)
     : Promise.resolve(null);
   let extraRestagesUsed = 0;
+  // Re-planning (see replanFeedbackFor): the lessons every later attempt plans
+  // with, whether this job re-planned already, and whether its one re-plan
+  // staging beyond the usual limit has been used.
+  let planFeedback: string[] = (p.planFeedback || []).filter(Boolean);
+  let replanned = false;
+  let replanAttemptUsed = false;
   // "Last attempt" leniencies (keep Gemini's pixels where the trace missed
   // part of a piece; accept a hair of floating) only when no further staging
   // can follow — not on attempt 2 while the extra re-stage is still unused
   // (Nov 2026, job_0ed1adf2: attempt 2 took Gemini's floor and skirting under
   // the near bedside table — a step in the skirting and a lighter carpet patch).
-  const finalAttempt = (attempt: number) => attempt > p.maxRestages + Math.max(0, EXTRA_RESTAGES - extraRestagesUsed);
+  const finalAttempt = (attempt: number) => attempt > p.maxRestages + Math.max(0, EXTRA_RESTAGES - extraRestagesUsed) + (replanAttemptUsed ? 1 : 0);
   // Carry-over rounds (see CARRY_OVER): internal re-runs of the same staging,
   // never counted as a re-stage.
   let carry: null | { mode: "carry" | "fallback"; imagePath: string; stagedPath: string; fromDir: string; placed?: Uint8Array } = null;
@@ -1512,7 +1549,7 @@ export async function runMaskedStage2Job(p: {
     // The room plan Stage 2 used for this attempt (if any).
     let attemptBrief: any = null;
     try {
-      const stagedPath = carry?.mode === "carry" ? carry.imagePath : carry?.mode === "fallback" ? carry.stagedPath : await p.stage(eff, hints);
+      const stagedPath = carry?.mode === "carry" ? carry.imagePath : carry?.mode === "fallback" ? carry.stagedPath : await p.stage(eff, hints, undefined, planFeedback.length ? { feedback: planFeedback } : undefined);
       if (carry) row.carryRound = carry.mode;
       const staged = fs.readFileSync(stagedPath);
       io.save?.("2_staged_raw.webp", staged);
@@ -2178,6 +2215,22 @@ export async function runMaskedStage2Job(p: {
       continue;
     }
     carry = null;
+    // Gemini followed the bed plan twice and changed the room the same way
+    // both times: the plan doesn't fit this room. Make a new plan, told what
+    // went wrong, for the next staging (see replanFeedbackFor).
+    let lessons: string[] | null = null;
+    if (REPLAN_ON_REPEAT && !replanned && !row.carryRound) {
+      row.reasonsList = [...reasons];
+      const stagingRows = reports.filter((r: any) => !r.carryRound);
+      const prior = stagingRows.length >= 2 ? stagingRows[stagingRows.length - 2] : null;
+      lessons = prior ? replanFeedbackFor(prior, row) : null;
+      if (lessons) {
+        replanned = true;
+        planFeedback = [...planFeedback, ...lessons];
+        row.replan = { plannedWall: row.bedWall?.plannedWall, feedback: lessons };
+        p.warn?.(`[${p.jobId}] masked Stage 2: Gemini followed the plan (bed on "${row.bedWall?.plannedWall}") and changed the room the same way twice — making a new room plan for the next staging`);
+      }
+    }
     if (eff > p.maxRestages) {
       // One more staging when the last attempt failed only on how the
       // furniture fitted the room (or a processing error): Gemini varies a lot
@@ -2188,19 +2241,29 @@ export async function runMaskedStage2Job(p: {
       // Compare with the previous STAGING (carry-over rounds are the same staging).
       const stagingRows = reports.filter((r: any) => !r.carryRound);
       const prior = stagingRows.length >= 2 ? stagingRows[stagingRows.length - 2] : null;
-      const repeat = Boolean(prior) && sameRoomChangeAgain(prior, row);
+      // A new plan is coming: the next staging isn't a repeat of this one.
+      const repeat = !lessons && Boolean(prior) && sameRoomChangeAgain(prior, row);
       if (repeat) {
         row.extraRestageSkipped = "same room change in the same place as the last attempt";
         p.warn?.(`[${p.jobId}] masked Stage 2: Gemini changed the room the same way, in the same place, as the last attempt — no extra staging`);
       }
-      const extraOk = !repeat && extraRestagesUsed < EXTRA_RESTAGES && reasons.length > 0 && reasons.every(isLayoutOrTransientFailure);
-      if (!extraOk) {
+      const layoutOnly = reasons.length > 0 && reasons.every(isLayoutOrTransientFailure);
+      const extraOk = !repeat && extraRestagesUsed < EXTRA_RESTAGES && layoutOnly;
+      // No staging left, but a new plan was just made: one staging with it
+      // (only jobs that would otherwise fail get it).
+      const replanOk = !extraOk && Boolean(lessons) && !replanAttemptUsed && REPLAN_EXTRA_ATTEMPT && layoutOnly;
+      if (!extraOk && !replanOk) {
         row.outcome = `FAILED after re-stage (${reasons.join(", ")})`;
         await finishUploads();
         return { ok: false, reasons, attempts: eff, reports };
       }
-      extraRestagesUsed++;
-      row.extraRestage = true;
+      if (extraOk) {
+        extraRestagesUsed++;
+        row.extraRestage = true;
+      } else {
+        replanAttemptUsed = true;
+        row.replanAttempt = true;
+      }
     }
     row.reasonsList = [...reasons];
     row.outcome = `re-stage (${reasons.join(", ")})`;
@@ -2258,7 +2321,7 @@ async function runWithoutNearWallStrip(p: Parameters<typeof runMaskedStage2Job>[
           return d ? remapBoxedItems(d, crop) : d;
         }
       : p.doors ? remapBoxedItems(p.doors, crop) : p.doors,
-    stage: (attempt, hints) => p.stage(attempt, hints, { path: cropPath, crop }),
+    stage: (attempt, hints, _input, plan) => p.stage(attempt, hints, { path: cropPath, crop }, plan),
     outputPathFor: (attempt) => path.join(workDir, `final_cropped_attempt${attempt}.webp`),
     workDir,
   });

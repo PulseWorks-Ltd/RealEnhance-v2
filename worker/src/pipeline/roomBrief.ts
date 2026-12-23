@@ -1134,12 +1134,42 @@ export function removeUnbackedLightMentions(brief: RoomBrief): { brief: RoomBrie
   return { brief: out, changed };
 }
 
+/**
+ * What the planner is told when Gemini followed its bed plan but could only
+ * draw it by changing the room (Dec 2026, job_40e2de27: a double across a
+ * narrow room — Gemini pushed the right wall back on all three stagings,
+ * then the manual retry's fresh plan picked a wall seen only as a strip at
+ * the photo edge and Gemini turned the camera to show it). Feeds
+ * buildRoomBrief's feedback.
+ */
+export function failedPlanFeedback(f: {
+  bedWall: string;
+  how: "room changed" | "room reshaped";
+  atXPct?: number[] | null;
+}): string[] {
+  const wall = String(f.bedWall || "").trim().replace(/[.\s]+$/, "");
+  const where = Array.isArray(f.atXPct) && f.atXPct.length === 2 && f.atXPct.every((n) => Number.isFinite(Number(n)))
+    ? ` (about ${Math.round(Number(f.atXPct[0]))}–${Math.round(Number(f.atXPct[1]))}% of the way across the photo)`
+    : "";
+  const what = f.how === "room reshaped"
+    ? "turning or zooming the camera to show more of the room than the photo does"
+    : `pushing a wall or the floor edge back${where}`;
+  return [
+    `A plan put the bed's headboard against "${wall}". Gemini placed the bed there as planned, but could only fit it by ${what} — so that bed set-up does not fit this room, and the room is smaller than that plan measured.`,
+    `Do not put the bed's headboard against "${wall}" again. Do not use a wall the photo shows only as a narrow strip at its edge, or a wall with little visible floor in front of it.`,
+    `Choose a bed set-up that clearly fits the floor the photo shows: turn the bed to run along the room's longest direction with its headboard against a shorter end wall (a low headboard below a window sill is fine — most of the window stays visible and nothing hangs above it), or use a single bed. Never against a wall with a door. When in doubt choose the smaller bed and no bedside table.`,
+  ];
+}
+
 /** One room-brief call (plus one corrected retry only if the rule checks fail). */
 export async function buildRoomBrief(params: {
   imagePath: string;
   roomType: string;
   styleDescription?: string;
   model?: string;
+  // Lessons from earlier stagings of this photo (see failedPlanFeedback):
+  // a plan Gemini followed but could only draw by changing the room.
+  feedback?: string[];
 }): Promise<RoomBriefResult> {
   const model = params.model || ROOM_BRIEF_MODEL;
   const usage: RoomBriefUsage[] = [];
@@ -1150,7 +1180,9 @@ export async function buildRoomBrief(params: {
   }
   const tight = floorPct !== null && floorPct < TIGHT_SHOT_MAX_FLOOR_PCT;
   console.log("[ROOM_BRIEF_FLOOR]", JSON.stringify({ roomType: params.roomType, visibleFloorPct: floorPct, tightShot: tight }));
-  const base = buildRoomBriefInstruction(params.roomType, params.styleDescription) + (tight ? `\n\n${tightShotInstruction(floorPct!)}` : "");
+  const lessons = (params.feedback || []).filter(Boolean);
+  const base = buildRoomBriefInstruction(params.roomType, params.styleDescription) + (tight ? `\n\n${tightShotInstruction(floorPct!)}` : "")
+    + (lessons.length ? `\n\nEARLIER STAGINGS OF THIS PHOTO FAILED — plan differently this time:\n${lessons.map((l) => `- ${l}`).join("\n")}` : "");
   let lastIssues: string[] = [];
   let lastBrief: RoomBrief | undefined;
   let usableBrief: RoomBrief | undefined; // passed every rule but the bed-fit one
@@ -1240,7 +1272,7 @@ export async function buildRoomBrief(params: {
 // instead of paying for it again.
 const briefCache = new Map<string, Promise<RoomBriefResult>>();
 const BRIEF_CACHE_MAX = 50;
-function buildRoomBriefSafe(params: { imagePath: string; roomType: string; styleDescription?: string }): Promise<RoomBriefResult> {
+function buildRoomBriefSafe(params: { imagePath: string; roomType: string; styleDescription?: string; feedback?: string[] }): Promise<RoomBriefResult> {
   return buildRoomBrief(params).catch((e: any) => ({ ok: false as const, reason: `room_brief_error: ${String(e?.message || e).slice(0, 200)}`, issues: [], usage: [] }));
 }
 
@@ -1274,12 +1306,13 @@ export function startRoomBriefPrefetch(params: { jobId: string; imagePath: strin
 
 // skipPrefetch: the early brief was planned on a different picture (the
 // near-wall strip was cut off before staging), so its positions don't fit.
-export function getRoomBriefCached(params: { jobId: string; imagePath: string; roomType: string; styleDescription?: string; skipPrefetch?: boolean }): Promise<RoomBriefResult> {
-  const key = `${params.jobId}::${params.imagePath}::${params.roomType}`;
+// feedback: lessons from failed stagings — a different plan, cached separately.
+export function getRoomBriefCached(params: { jobId: string; imagePath: string; roomType: string; styleDescription?: string; skipPrefetch?: boolean; feedback?: string[] }): Promise<RoomBriefResult> {
+  const key = `${params.jobId}::${params.imagePath}::${params.roomType}${params.feedback?.length ? `::${params.feedback.join("|")}` : ""}`;
   const hit = briefCache.get(key);
   if (hit) return hit;
   const { skipPrefetch: _skip, ...briefParams } = params;
-  const early = params.skipPrefetch ? undefined : prefetchedBriefs.get(prefetchKey(params.jobId, params.roomType));
+  const early = params.skipPrefetch || params.feedback?.length ? undefined : prefetchedBriefs.get(prefetchKey(params.jobId, params.roomType));
   // A failed early brief is not reused — Stage 2 builds one the normal way.
   const p = early
     ? early.then((r) => {
