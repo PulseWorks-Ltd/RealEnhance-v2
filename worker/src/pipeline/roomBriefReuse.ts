@@ -1,5 +1,5 @@
 import type { RoomBrief } from "./roomBrief";
-import { canonicalRoomTypeForBrief } from "./roomBrief";
+import { canonicalRoomTypeForBrief, failedPlanFeedback } from "./roomBrief";
 
 // Manual retries keep the original job's furniture plan (owner, Dec 2026:
 // job_46eb8a63, a retry asking only for brighter light, got a brand-new plan
@@ -76,4 +76,37 @@ export async function loadReusablePlan(params: {
     } catch {}
   }
   return { reuse: false, reason: "no saved plan on the original job" };
+}
+
+/**
+ * Lessons for a manual retry's new plan from its original job (Dec 2026,
+ * job_40e2de27 then retry job_6a4ff000): when the original job failed and,
+ * on a staging where Gemini put the bed on the planned wall, the room was
+ * changed or reshaped to fit it, the retry must not plan that wall again —
+ * neither by reusing the plan nor by a fresh plan that knows nothing.
+ * Lessons the original job already gave its own re-plan are carried too.
+ * Returns [] when there is nothing to learn. Bedrooms only.
+ */
+export function lessonsFromFailedJob(parentMasked: any, roomType: string): string[] {
+  if (!/^bedroom/i.test(canonicalRoomTypeForBrief(roomType))) return [];
+  if (!parentMasked || parentMasked.ok !== false || !Array.isArray(parentMasked.reports)) return [];
+  const lessons: string[] = [];
+  const walls = new Set<string>();
+  for (const r of parentMasked.reports as any[]) {
+    if (!r || r.carryRound) continue;
+    if (Array.isArray(r.replan?.feedback)) {
+      for (const l of r.replan.feedback) if (typeof l === "string" && !lessons.includes(l)) lessons.push(l);
+      if (r.replan.plannedWall) walls.add(String(r.replan.plannedWall).trim());
+    }
+    const reasons: string[] = Array.isArray(r.reasonsList) ? r.reasonsList : [];
+    const reshaped = reasons.includes("room reshaped");
+    const changed = reasons.includes("room changed to fit the furniture");
+    const wall = String(r.bedWall?.plannedWall || "").trim();
+    const followed = String(r.bedWall?.answer?.onPlannedWall || "").trim().toLowerCase() === "yes"
+      && String(r.bedWall?.answer?.bedPresent || "").trim().toLowerCase() === "yes";
+    if (!(reshaped || changed) || !followed || !wall || walls.has(wall)) continue;
+    walls.add(wall);
+    lessons.push(...failedPlanFeedback({ bedWall: wall, how: reshaped ? "room reshaped" : "room changed", atXPct: reshaped ? null : r.floorMovedCheck?.atXPct ?? null }));
+  }
+  return lessons;
 }
