@@ -102,7 +102,7 @@ export const PUBLIC_ROUTES: readonly PublicRouteMeta[] = [
   },
   {
     path: "/realenhance-vs-boxbrownie",
-    title: "RealEnhance vs BoxBrownie: automated photo editing for NZ agents",
+    title: "RealEnhance vs BoxBrownie: photo editing for NZ agents",
     description:
       "Comparing RealEnhance and BoxBrownie for New Zealand real estate offices and property managers: speed, pricing, staging rules and when each is the better fit.",
     robots: "index,follow",
@@ -111,7 +111,7 @@ export const PUBLIC_ROUTES: readonly PublicRouteMeta[] = [
   },
   {
     path: "/best-virtual-staging-nz",
-    title: "Best virtual staging tools for NZ agents and property managers (2027)",
+    title: "Best virtual staging tools NZ (2027) | RealEnhance",
     description:
       "An honest look at the main virtual staging and photo editing tools used in New Zealand, what their users say, and what to check under NZ rules.",
     robots: "index,follow",
@@ -120,7 +120,7 @@ export const PUBLIC_ROUTES: readonly PublicRouteMeta[] = [
   },
   {
     path: "/roomgpt-alternative",
-    title: "RoomGPT alternative for selling or renting your NZ home",
+    title: "RoomGPT alternative for NZ home sellers | RealEnhance",
     description:
       "Selling privately or renting out your place? RoomGPT apps redesign rooms. RealEnhance makes your photos look great for Trade Me and realestate.co.nz, from $19.",
     robots: "index,follow",
