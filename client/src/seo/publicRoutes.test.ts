@@ -13,7 +13,10 @@ import {
   socialMetaTags,
 } from "./publicRoutes";
 
-const EXPECTED_PRERENDERED = ["/", "/examples", "/faq", "/privacy", "/terms", "/virtual-staging", "/real-estate-photo-editing"];
+const EXPECTED_PRERENDERED = [
+  "/", "/examples", "/faq", "/privacy", "/terms", "/virtual-staging", "/real-estate-photo-editing",
+  "/realenhance-vs-boxbrownie", "/best-virtual-staging-nz", "/roomgpt-alternative",
+];
 
 test("the public pages are configured and prerendered", () => {
   const prerendered = PUBLIC_ROUTES.filter((r) => r.prerender).map((r) => r.path);

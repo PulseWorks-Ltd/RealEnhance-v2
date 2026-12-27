@@ -98,3 +98,42 @@ export function buildServicePageStructuredData(page: ServicePageInfo) {
 export function structuredDataJson(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
+
+export interface ArticlePageInfo {
+  /** Page path, e.g. "/roomgpt-alternative". */
+  path: string;
+  /** Short page name shown in the visible breadcrumb. */
+  breadcrumbName: string;
+  /** The page's "Common questions", as plain text (FAQPage), if it has any. */
+  faq?: readonly { q: string; a: string }[];
+}
+
+/**
+ * BreadcrumbList (+ FAQPage when the article has questions) for a comparison
+ * article. Factual only: no prices, ratings or reviews.
+ */
+export function buildArticlePageStructuredData(page: ArticlePageInfo) {
+  const url = `${SITE_ORIGIN}${page.path}`;
+  const graph: Record<string, unknown>[] = [
+    {
+      "@type": "BreadcrumbList",
+      "@id": `${url}#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_ORIGIN}/` },
+        { "@type": "ListItem", position: 2, name: page.breadcrumbName, item: url },
+      ],
+    },
+  ];
+  if (page.faq && page.faq.length > 0) {
+    graph.push({
+      "@type": "FAQPage",
+      "@id": `${url}#faq`,
+      mainEntity: page.faq.map((f) => ({
+        "@type": "Question",
+        name: f.q,
+        acceptedAnswer: { "@type": "Answer", text: f.a },
+      })),
+    });
+  }
+  return { "@context": "https://schema.org", "@graph": graph };
+}

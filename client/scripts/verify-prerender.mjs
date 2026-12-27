@@ -11,13 +11,16 @@ const base = `http://127.0.0.1:${PORT}`;
 const ORIGIN = "https://www.realenhance.co.nz";
 
 const PAGES = {
-  "/": { h1: "Professional real estate photos", text: ["Pricing", "Starter"] },
+  "/": { h1: "Better listing photos for rentals and sales across New Zealand", text: ["Pricing", "Starter"] },
   "/examples": { h1: "See RealEnhance in action", text: ["before-and-after", "Sky Replacement", "Virtual Staging"] },
   "/faq": { h1: "Frequently Asked Questions", text: ["How does the free trial work?"] },
   "/privacy": { h1: "Privacy Policy", text: ["information"] },
   "/terms": { h1: "Terms of Service", text: ["Virtual Staging"] },
-  "/virtual-staging": { h1: "Virtual staging for New Zealand property listings", text: ["How virtual staging works", "Virtually Staged", "$149", "Virtual staging questions"], jsonLd: ["BreadcrumbList", "Service"], links: ["/signup", "/real-estate-photo-editing"] },
-  "/real-estate-photo-editing": { h1: "Real estate photo editing for New Zealand agents", text: ["Lighting and exposure", "Decluttering", "Twilight", "Straightening", "$149"], jsonLd: ["BreadcrumbList", "Service"], links: ["/signup", "/virtual-staging"] },
+  "/virtual-staging": { h1: "Virtual staging for New Zealand rental and sale listings", text: ["How virtual staging works", "Virtually Staged", "$149", "Virtual staging questions"], jsonLd: ["BreadcrumbList", "Service"], links: ["/signup", "/real-estate-photo-editing"] },
+  "/real-estate-photo-editing": { h1: "Real estate photo editing for New Zealand property managers and agents", text: ["Lighting and exposure", "Decluttering", "Twilight", "Straightening", "$149"], jsonLd: ["BreadcrumbList", "Service"], links: ["/signup", "/virtual-staging"] },
+  "/realenhance-vs-boxbrownie": { h1: "RealEnhance vs BoxBrownie: which suits NZ property managers and agents", text: ["Side by side", "Common questions", "Related:"], jsonLd: ["BreadcrumbList", "FAQPage"], links: ["/signup", "/best-virtual-staging-nz", "/roomgpt-alternative"] },
+  "/best-virtual-staging-nz": { h1: "Best virtual staging tools for NZ agents and property managers", text: ["Quick comparison", "Our view", "Related:"], jsonLd: ["BreadcrumbList"], links: ["/signup", "/realenhance-vs-boxbrownie", "/roomgpt-alternative"] },
+  "/roomgpt-alternative": { h1: "a RoomGPT alternative built for listings", text: ["One-off packs, no subscription", "Common questions", "Related:"], jsonLd: ["BreadcrumbList", "FAQPage"], links: ["/signup", "/realenhance-vs-boxbrownie", "/best-virtual-staging-nz"] },
 };
 const REQUIRED_SOCIAL = [
   ["property", "og:title"], ["property", "og:description"], ["property", "og:url"],

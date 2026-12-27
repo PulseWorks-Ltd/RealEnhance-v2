@@ -101,6 +101,33 @@ export const PUBLIC_ROUTES: readonly PublicRouteMeta[] = [
     inSitemap: true,
   },
   {
+    path: "/realenhance-vs-boxbrownie",
+    title: "RealEnhance vs BoxBrownie: AI photo editing for NZ agents",
+    description:
+      "Comparing RealEnhance and BoxBrownie for New Zealand real estate offices and property managers: speed, pricing, staging rules and when each one is the better fit.",
+    robots: "index,follow",
+    prerender: true,
+    inSitemap: true,
+  },
+  {
+    path: "/best-virtual-staging-nz",
+    title: "Best virtual staging tools for NZ agents and property managers (2027)",
+    description:
+      "An honest look at the main virtual staging and photo editing tools used in New Zealand, what their users say, and what to check under NZ rules.",
+    robots: "index,follow",
+    prerender: true,
+    inSitemap: true,
+  },
+  {
+    path: "/roomgpt-alternative",
+    title: "RoomGPT alternative for selling or renting your NZ home",
+    description:
+      "Selling privately or renting out your place? RoomGPT apps redesign rooms. RealEnhance makes your real photos look their best for Trade Me and realestate.co.nz, from $19.",
+    robots: "index,follow",
+    prerender: true,
+    inSitemap: true,
+  },
+  {
     path: "/privacy",
     title: "Privacy Policy | RealEnhance",
     description:

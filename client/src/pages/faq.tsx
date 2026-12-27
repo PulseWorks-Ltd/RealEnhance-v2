@@ -103,7 +103,7 @@ const FAQ_ITEMS: FaqItem[] = [
     q: "Who can use RealEnhance?",
     a: {
       intro:
-        "RealEnhance is built for New Zealand real estate agents, agencies, and property marketers. Unlimited users can be added under one agency account at no extra cost.",
+        "NZ real estate agents, agencies and property marketers, with unlimited users on one agency account. Homeowners and interior decorators can also buy one-off Hero or Listing Packs to stage rooms, declutter, improve image quality and enhance exterior shots, with no subscription.",
     },
   },
   {
