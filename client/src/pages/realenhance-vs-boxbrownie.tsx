@@ -9,7 +9,7 @@ const BREADCRUMB = "RealEnhance vs BoxBrownie";
 const TITLE = "RealEnhance vs BoxBrownie: which suits NZ property managers and agents?";
 
 const INTRO =
-  "BoxBrownie is one of the best-known photo editing and virtual staging services in Australia and New Zealand, and plenty of agents are happy with it. RealEnhance is a newer, New Zealand-built option that does the same kinds of jobs with AI, in minutes, on a monthly plan. This page sets out the real differences so you can pick the one that fits how your office works.";
+  "BoxBrownie is one of the best-known photo editing and virtual staging services in Australia and New Zealand, and plenty of agents are happy with it. RealEnhance is a newer, New Zealand-built option that does the same kinds of jobs with automated editing, in minutes, on a monthly plan. This page sets out the real differences so you can pick the one that fits how your office works.";
 
 const BODY = `
 ## The quick answer
@@ -21,12 +21,12 @@ const BODY = `
 
 | | RealEnhance | BoxBrownie |
 |---|---|---|
-| How edits are made | AI, automatic | Human editors |
+| How edits are made | Automated | Human editors |
 | Turnaround | Usually minutes | Under 48 hours |
 | Virtual staging price | About $2.80 to $3.75 NZD per room on a monthly plan | US$30 per image |
 | Pricing model | NZD monthly plans from $149, or one-off packs from $19 | Pay per image |
 | Users | Unlimited users per agency | Per account |
-| Redos | Retry or edit it yourself for free, straight away | Free changes within 2 months, done by their team |
+| Redos | A free retry and free edits on each image, straight away | Free changes within 2 months, done by their team |
 | Built for | NZ agents and property managers | Global |
 | Free trial | 5 free credits, no card needed | See their website |
 
@@ -46,7 +46,7 @@ These are reviewers' own accounts, and BoxBrownie replies to its negative review
 
 ## Where RealEnhance is different
 
-- **Speed:** most images are ready in minutes, and you can run a full listing in one batch. If a result isn't right, you can retry or edit it yourself for free, straight away, instead of waiting for an editor.
+- **Speed:** most images are ready in minutes, and you can run a full listing in one batch. If a result isn't right, each image comes with a free retry and free edits you can use straight away, instead of waiting for an editor.
 - **One price for the office:** monthly plans are $149, $249 or $449 NZD, with unlimited users. An enhanced or decluttered photo uses 1 credit and a staged room uses 2, so a typical listing uses about 8 credits.
 - **Structure stays real:** walls, windows, doors, room size and fixed features such as kitchens and joinery are kept as photographed. Only furniture and decor are added.
 - **Built for NZ listings:** images are made for Trade Me, realestate.co.nz and agency websites, with pricing and support in New Zealand.
@@ -54,7 +54,7 @@ These are reviewers' own accounts, and BoxBrownie replies to its negative review
 
 ## Staying on the right side of NZ rules
 
-Whichever service you use, you're responsible for your listing photos. The Real Estate Authority says licensees should fact-check anything made with AI, and under the Fair Trading Act staging is generally fine as long as it doesn't change the property's size or permanent features. It's good practice to label staged photos and keep the originals. RealEnhance is designed around those rules, but always check your images before they go live.
+Whichever service you use, you're responsible for your listing photos. The Real Estate Authority says licensees should fact-check anything made with automated tools, and under the Fair Trading Act staging is generally fine as long as it doesn't change the property's size or permanent features. It's good practice to label staged photos and keep the originals. RealEnhance is designed around those rules, but always check your images before they go live.
 
 ## The bottom line
 
@@ -72,10 +72,10 @@ const FAQ: ArticleFaq[] = [
   },
   {
     q: "Can I use both?",
-    a: "Yes. Some offices use an AI tool for everyday listings and a human editing service for the occasional complex job.",
+    a: "Yes. Some offices use an automated tool for everyday listings and a human editing service for the occasional complex job.",
   },
   {
-    q: "Is AI virtual staging allowed in New Zealand?",
+    q: "Is automated virtual staging allowed in New Zealand?",
     a: "Yes, as long as the images stay a true picture of the property. Don't change room size or permanent features, and label staged photos clearly.",
   },
 ];
