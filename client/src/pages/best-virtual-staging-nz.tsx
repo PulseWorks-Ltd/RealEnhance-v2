@@ -94,7 +94,7 @@ Several phone apps use the RoomGPT name. They're made for homeowners reimagining
 
 ## Staying within NZ rules
 
-Whichever tool you pick, you're responsible for the photos in your listing. The Real Estate Authority says licensees should fact-check anything produced with automated tools. Good habits:
+Whichever tool you pick, you're responsible for the photos in your listing. The Real Estate Authority says licensees should fact-check anything produced with AI. Good habits:
 
 - Only add furniture and decor. Don't change room size, windows, walls or fixed features.
 - Don't hide damage or add features that aren't there.

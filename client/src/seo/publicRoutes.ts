@@ -104,7 +104,7 @@ export const PUBLIC_ROUTES: readonly PublicRouteMeta[] = [
     path: "/realenhance-vs-boxbrownie",
     title: "RealEnhance vs BoxBrownie: automated photo editing for NZ agents",
     description:
-      "Comparing RealEnhance and BoxBrownie for New Zealand real estate offices and property managers: speed, pricing, staging rules and when each one is the better fit.",
+      "Comparing RealEnhance and BoxBrownie for New Zealand real estate offices and property managers: speed, pricing, staging rules and when each is the better fit.",
     robots: "index,follow",
     prerender: true,
     inSitemap: true,
@@ -122,7 +122,7 @@ export const PUBLIC_ROUTES: readonly PublicRouteMeta[] = [
     path: "/roomgpt-alternative",
     title: "RoomGPT alternative for selling or renting your NZ home",
     description:
-      "Selling privately or renting out your place? RoomGPT apps redesign rooms. RealEnhance makes your real photos look their best for Trade Me and realestate.co.nz, from $19.",
+      "Selling privately or renting out your place? RoomGPT apps redesign rooms. RealEnhance makes your photos look great for Trade Me and realestate.co.nz, from $19.",
     robots: "index,follow",
     prerender: true,
     inSitemap: true,
