@@ -16,6 +16,15 @@ export function SiteFooter() {
             <Link to="/virtual-staging" className="font-medium text-slate-600 transition-colors hover:text-emerald-700">
               Virtual staging
             </Link>
+            <Link to="/realenhance-vs-boxbrownie" className="font-medium text-slate-600 transition-colors hover:text-emerald-700">
+              RealEnhance vs BoxBrownie
+            </Link>
+            <Link to="/best-virtual-staging-nz" className="font-medium text-slate-600 transition-colors hover:text-emerald-700">
+              Best virtual staging tools NZ
+            </Link>
+            <Link to="/roomgpt-alternative" className="font-medium text-slate-600 transition-colors hover:text-emerald-700">
+              RoomGPT alternative
+            </Link>
             <Link to="/privacy" className="font-medium text-slate-600 transition-colors hover:text-emerald-700">
               Privacy
             </Link>

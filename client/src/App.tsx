@@ -17,6 +17,9 @@ import PrivacyPage from "@/pages/privacy";
 import FaqPage from "@/pages/faq";
 import ExamplesPage from "@/pages/examples";
 import VirtualStagingPage from "@/pages/virtual-staging";
+import RealEnhanceVsBoxBrowniePage from "@/pages/realenhance-vs-boxbrownie";
+import BestVirtualStagingNzPage from "@/pages/best-virtual-staging-nz";
+import RoomGptAlternativePage from "@/pages/roomgpt-alternative";
 import RealEstatePhotoEditingPage from "@/pages/real-estate-photo-editing";
 // Also eager: the server's 404 response is this page as ready-made HTML.
 import NotFound from "@/pages/not-found";
@@ -99,6 +102,9 @@ export default function App() {
             <Route path="/examples" element={<ExamplesPage />} />
             <Route path="/virtual-staging" element={<VirtualStagingPage />} />
             <Route path="/real-estate-photo-editing" element={<RealEstatePhotoEditingPage />} />
+            <Route path="/realenhance-vs-boxbrownie" element={<RealEnhanceVsBoxBrowniePage />} />
+            <Route path="/best-virtual-staging-nz" element={<BestVirtualStagingNzPage />} />
+            <Route path="/roomgpt-alternative" element={<RoomGptAlternativePage />} />
             <Route path="/accept-invite" element={<AcceptInvite />} />
             <Route path="/auth/complete" element={<AuthComplete />} />
             <Route path="/start-trial" element={<StartTrial />} />

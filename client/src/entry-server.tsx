@@ -20,6 +20,9 @@ import PrivacyPage from "@/pages/privacy";
 import TermsPage from "@/pages/terms";
 import VirtualStagingPage from "@/pages/virtual-staging";
 import RealEstatePhotoEditingPage from "@/pages/real-estate-photo-editing";
+import RealEnhanceVsBoxBrowniePage from "@/pages/realenhance-vs-boxbrownie";
+import BestVirtualStagingNzPage from "@/pages/best-virtual-staging-nz";
+import RoomGptAlternativePage from "@/pages/roomgpt-alternative";
 import NotFound from "@/pages/not-found";
 import { PUBLIC_ROUTES, type PublicRouteMeta } from "@/seo/publicRoutes";
 import { APP_ROUTE_PATHS } from "@/seo/appRoutes";
@@ -36,6 +39,9 @@ const PAGES: Record<string, React.ComponentType> = {
   "/terms": TermsPage,
   "/virtual-staging": VirtualStagingPage,
   "/real-estate-photo-editing": RealEstatePhotoEditingPage,
+  "/realenhance-vs-boxbrownie": RealEnhanceVsBoxBrowniePage,
+  "/best-virtual-staging-nz": BestVirtualStagingNzPage,
+  "/roomgpt-alternative": RoomGptAlternativePage,
 };
 
 /** Routes marked `prerender` in the shared config; each must have a page here. */
