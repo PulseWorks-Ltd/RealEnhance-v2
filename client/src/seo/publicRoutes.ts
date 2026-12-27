@@ -102,7 +102,7 @@ export const PUBLIC_ROUTES: readonly PublicRouteMeta[] = [
   },
   {
     path: "/realenhance-vs-boxbrownie",
-    title: "RealEnhance vs BoxBrownie: AI photo editing for NZ agents",
+    title: "RealEnhance vs BoxBrownie: automated photo editing for NZ agents",
     description:
       "Comparing RealEnhance and BoxBrownie for New Zealand real estate offices and property managers: speed, pricing, staging rules and when each one is the better fit.",
     robots: "index,follow",

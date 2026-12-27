@@ -48,7 +48,7 @@ Walls, windows, doors, fixed features such as kitchens and joinery, and the floo
 | Hero Pack | $19 | 7 | 7 enhanced photos, or 3 staged rooms plus 1 enhanced photo |
 | Listing Pack | $49 | 20 | 12 enhanced photos plus 4 staged rooms |
 
-An enhanced or decluttered photo uses 1 credit and a staged room uses 2. Retries and edits are free. You can start with 5 free credits and no credit card.
+An enhanced or decluttered photo uses 1 credit and a staged room uses 2. Each image includes a free retry and free edits. You can start with 5 free credits and no credit card.
 
 ## RoomGPT apps vs RealEnhance
 
