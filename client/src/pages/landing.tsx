@@ -183,10 +183,10 @@ export default function Landing() {
           {/* Left Col (Copy) */}
           <div className="lg:col-span-2 max-w-2xl space-y-8">
             <h1 className="text-[1.75rem] sm:text-5xl md:text-6xl lg:text-4xl xl:text-5xl font-semibold text-slate-900 leading-tight break-words">
-              Professional real estate photos — without risking misrepresentation.
+              Better listing photos for rentals and sales across New Zealand, without changing the property
             </h1>
             <p className="text-lg lg:text-xl text-slate-600 leading-relaxed max-w-2xl">
-              Enhance lighting, clarity and presentation while preserving walls, windows and true room structure. Built for New Zealand agents who need better photos that stay compliant with REA guidelines.
+              RealEnhance brightens, straightens and declutters your listing photos, and can virtually stage empty rooms. Walls, windows and room layout stay as they really are, so buyers and tenants see the real property. Built for property managers and real estate offices across New Zealand, from Auckland and Tauranga to Wellington and Christchurch, with NZD pricing, unlimited users per agency and 5 free credits to start. No credit card needed.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4">

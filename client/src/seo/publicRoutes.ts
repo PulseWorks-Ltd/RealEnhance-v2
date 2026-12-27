@@ -56,7 +56,7 @@ export const PUBLIC_ROUTES: readonly PublicRouteMeta[] = [
     path: "/",
     title: "Real Estate Photo Editing & Virtual Staging NZ | RealEnhance",
     description:
-      "Enhance, declutter and virtually stage real estate listing photos while keeping each room's true structure. Built for New Zealand agents. Start free.",
+      "Listing photo editing and virtual staging for New Zealand property managers and real estate offices. Keeps each room's true layout. Start free.",
     ogTitle: "RealEnhance – Real Estate Photo Editing & Virtual Staging for NZ Agents",
     robots: "index,follow",
     prerender: true,
@@ -82,9 +82,9 @@ export const PUBLIC_ROUTES: readonly PublicRouteMeta[] = [
   },
   {
     path: "/virtual-staging",
-    title: "Virtual Staging NZ for Real Estate Listings | RealEnhance",
+    title: "Virtual Staging NZ for Rentals & Sales | RealEnhance",
     description:
-      "Furnish empty rooms in listing photos with realistic virtual staging that keeps the true layout. Optional Virtually Staged label, NZD pricing. Start free.",
+      "Furnish empty rooms in rental and sale listing photos for NZ property managers and agents. Keeps the true layout. Optional Virtually Staged label.",
     ogTitle: "Virtual Staging for New Zealand Property Listings | RealEnhance",
     robots: "index,follow",
     prerender: true,
@@ -92,9 +92,9 @@ export const PUBLIC_ROUTES: readonly PublicRouteMeta[] = [
   },
   {
     path: "/real-estate-photo-editing",
-    title: "Real Estate Photo Editing NZ for Agents | RealEnhance",
+    title: "Real Estate Photo Editing NZ: Rentals & Sales | RealEnhance",
     description:
-      "Fix lighting, colour, tilt, clutter and grey skies in listing photos, or add a twilight exterior, while keeping the property's true structure. Start free.",
+      "Fix lighting, tilt, clutter and grey skies in rental and sale photos for NZ property managers and agents. Keeps the true structure. Start free.",
     ogTitle: "Real Estate Photo Editing for New Zealand Agents | RealEnhance",
     robots: "index,follow",
     prerender: true,

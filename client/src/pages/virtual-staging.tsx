@@ -104,11 +104,12 @@ export default function VirtualStagingPage() {
           <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
             <div className="space-y-6">
               <h1 className="text-[2rem] sm:text-5xl font-serif font-bold text-slate-900 leading-tight">
-                Virtual staging for New Zealand property listings
+                Virtual staging for New Zealand rental and sale listings
               </h1>
               <p className="text-lg text-slate-600 leading-relaxed">
-                Turn empty rooms into furnished, buyer-ready spaces in minutes. RealEnhance adds realistic furniture and
-                styling to your interior photos while keeping the room's walls, windows and layout as they really are.
+                Empty rooms are hard to picture. RealEnhance adds realistic furniture to your interior photos, including a
+                Lived-In / Rental style, while keeping walls, windows and layout as they really are. Turn on the optional
+                &quot;Virtually Staged&quot; label so buyers and tenants know what they&apos;re looking at.
               </p>
               <CheckList
                 items={[
