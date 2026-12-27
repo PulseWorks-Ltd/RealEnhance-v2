@@ -185,11 +185,12 @@ export default function RealEstatePhotoEditingPage() {
           <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
             <div className="space-y-6">
               <h1 className="text-[2rem] sm:text-5xl font-serif font-bold text-slate-900 leading-tight">
-                Real estate photo editing for New Zealand agents
+                Real estate photo editing for New Zealand property managers and agents
               </h1>
               <p className="text-lg text-slate-600 leading-relaxed">
-                Get every photo in the listing ready in minutes. Fix lighting, colour, tilt, clutter and grey skies,
-                add a twilight exterior or stage an empty room — while keeping the property's true structure.
+                Get every photo in a rental or sale listing ready in minutes. RealEnhance fixes lighting, colour, tilt,
+                clutter and grey skies, and can add a twilight look to exteriors, while keeping the property's true
+                structure. Your original photos are always kept.
               </p>
               <CheckList
                 items={[
