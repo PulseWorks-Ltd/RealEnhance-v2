@@ -16,7 +16,7 @@ const BODY = `
 
 ## What to look for first
 
-- **Does it keep the property real?** Under the Fair Trading Act, staging is generally fine if it adds furniture without changing room size or permanent features. A tool that redraws windows or walls puts the risk on you.
+- **Does it keep the property real?** The Fair Trading Act bans misleading listings, so staging should add furniture without changing room size or permanent features. A tool that redraws windows or walls puts the risk on you.
 - **Is the price clear?** The most common complaint about automated staging tools isn't image quality. It's unexpected renewals, charges after a trial ends, and refunds that are hard to get.
 - **How fast is a redo?** A listing can't wait days for a fix.
 - **Who is it built for?** Some apps are designed for homeowners redesigning their own space, not for listings.
@@ -37,7 +37,7 @@ Built in New Zealand for real estate offices and property managers. It enhances,
 An Australian service with human editors, widely used across Australia and New Zealand.
 
 - **Good for:** occasional or complex edits where you want a person on the job.
-- **What users say:** Trustpilot score of 4.4 from about 347 reviews. Most praise speed and quality. Unhappy reviewers mention edits that missed instructions and slow redos.
+- **What users say:** Trustpilot score of 4.4 from about 350 reviews. Most praise speed and quality. Unhappy reviewers mention edits that missed instructions and slow redos.
 - **Pricing:** US$30 per staged image, turnaround under 48 hours, free changes within two months.
 
 ### Virtual Staging AI
@@ -53,7 +53,7 @@ A popular automated staging website used mostly by agents.
 An automated design and staging tool with lots of furniture options.
 
 - **Good for:** people who want fine control over furniture and style.
-- **What users say:** Trustpilot score of 2.5 from about 37 reviews. Fans like the realism. Unhappy reviewers mention charges after the free trial, slow support and images that changed the room's layout.
+- **What users say:** Trustpilot score under 3 out of 5, from about 40 reviews. Fans like the realism. Unhappy reviewers mention charges after the free trial, slow support and images that changed the room's layout.
 - **Pricing:** monthly plans from about $19 a month.
 
 ### Edensign

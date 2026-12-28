@@ -54,7 +54,7 @@ These are reviewers' own accounts, and BoxBrownie replies to its negative review
 
 ## Staying on the right side of NZ rules
 
-Whichever service you use, you're responsible for your listing photos. The Real Estate Authority says licensees should fact-check anything made with AI, and under the Fair Trading Act staging is generally fine as long as it doesn't change the property's size or permanent features. It's good practice to label staged photos and keep the originals. RealEnhance is designed around those rules, but always check your images before they go live.
+Whichever service you use, you're responsible for your listing photos. The Real Estate Authority says licensees should fact-check anything made with AI, and the Fair Trading Act bans misleading listings, so staging should only add furniture and never change the property's size or permanent features. It's good practice to label staged photos and keep the originals. RealEnhance is designed around those rules, but always check your images before they go live.
 
 ## The bottom line
 
