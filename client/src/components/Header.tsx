@@ -113,7 +113,7 @@ export function Header() {
                   className="bg-emerald-600 hover:bg-emerald-700 text-white hidden sm:inline-flex"
                   data-testid="button-start-trial-header"
                 >
-                  <a href="/login">Start Free Trial</a>
+                  <a href="/signup">Start Free Trial</a>
                 </Button>
               )}
               {showLandingNav && (
@@ -172,7 +172,7 @@ export function Header() {
               <a href="/login">Sign In</a>
             </Button>
             <Button asChild className="bg-emerald-600 hover:bg-emerald-700 text-white w-full">
-              <a href="/login">Start Free Trial</a>
+              <a href="/signup">Start Free Trial</a>
             </Button>
           </div>
         </div>

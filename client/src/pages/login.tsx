@@ -96,7 +96,6 @@ export default function Login() {
           <div className="space-y-1">
             <p className="text-sm uppercase tracking-[0.3em] text-emerald-200">RealEnhance</p>
             <p className="text-2xl font-semibold leading-snug">Studio-grade real estate photos in minutes.</p>
-            <p className="text-sm text-slate-100/80">"The fastest way to elevate listings."</p>
           </div>
         </div>
       </div>
@@ -188,7 +187,7 @@ export default function Login() {
                 </Button>
 
                 <p className="text-xs text-slate-500 text-center">
-                  Trusted by real estate agencies and photographers.
+                  5 free credits to start. No credit card needed.
                 </p>
               </form>
 
