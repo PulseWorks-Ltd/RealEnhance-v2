@@ -87,6 +87,20 @@ const FAQ_ITEMS: FaqItem[] = [
     },
   },
   {
+    q: "Are retries and edits free?",
+    a: {
+      intro:
+        "Yes, within a limit. Each image includes 1 free retry and up to 3 free edits. After that, a new enhancement uses credits as normal.",
+    },
+  },
+  {
+    q: "Do unused credits carry over or expire?",
+    a: {
+      intro:
+        "Monthly plan credits reset on your billing date, so unused plan credits don't carry over to the next month. Credits from one-off Hero and Listing Packs don't expire. Additional credit bundles for subscribers are valid for 30 days from purchase.",
+    },
+  },
+  {
     q: "How quickly do I get the enhanced images?",
     a: {
       intro: "Most enhancements are completed in minutes. You can run full listing batches in one go without waiting for manual editors.",
@@ -224,7 +238,7 @@ export default function FaqPage() {
             Frequently Asked Questions
           </h1>
           <p className="mt-5 text-lg text-slate-600 leading-relaxed">
-            Everything New Zealand real estate agents need to know about RealEnhance — how it works, compliance, pricing, and more.
+            Everything New Zealand property managers, agents and home sellers need to know about RealEnhance — how it works, compliance, pricing, and more.
           </p>
         </div>
       </section>
@@ -260,7 +274,7 @@ export default function FaqPage() {
             Start with 5 free credits — no credit card required — or get in touch and we’ll help you out.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
-            <a href="/login">
+            <a href="/signup">
               <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 h-auto min-h-[3rem] py-3 whitespace-normal text-center sm:h-12 sm:py-0 sm:whitespace-nowrap text-base shadow-lg transition-all rounded-md">
                 Enhance Your Listing Photos — Free
                 <ArrowRight className="ml-2 w-5 h-5" />

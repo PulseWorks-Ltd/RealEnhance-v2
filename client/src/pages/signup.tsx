@@ -167,7 +167,6 @@ export default function Signup() {
           <div className="space-y-1">
             <p className="text-sm uppercase tracking-[0.3em] text-emerald-200">RealEnhance</p>
             <p className="text-2xl font-semibold leading-snug">Studio-grade real estate photos in minutes.</p>
-            <p className="text-sm text-slate-100/80">"The fastest way to elevate listings."</p>
           </div>
         </div>
       </div>
@@ -215,7 +214,7 @@ export default function Signup() {
                     <Input
                       id="agencyName"
                       type="text"
-                      placeholder="Rivera Realty"
+                      placeholder="Harbour Property Management"
                       value={agencyName}
                       onChange={(e) => setAgencyName(e.target.value)}
                       disabled={loading}
@@ -236,12 +235,12 @@ export default function Signup() {
 
                 <div className="space-y-2">
                   <Label htmlFor="fullName" className="text-sm font-medium text-slate-700">
-                    User Full Name
+                    Full name
                   </Label>
                   <Input
                     id="fullName"
                     type="text"
-                    placeholder="Jordan Rivera"
+                    placeholder="Alex Taylor"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     required
@@ -348,7 +347,7 @@ export default function Signup() {
                 </Button>
 
                 <p className="text-xs text-slate-500 text-center">
-                  Trusted by real estate agencies and photographers.
+                  5 free credits to start. No credit card needed.
                 </p>
               </form>
 

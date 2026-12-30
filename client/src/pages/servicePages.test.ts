@@ -60,7 +60,7 @@ test("plan and pack prices match the billing code", () => {
 test("the homepage shows the same prices", () => {
   const home = read("src/pages/landing.tsx");
   for (const p of PLAN_SUMMARY) assert.ok(home.includes(`price: '${p.price}'`) && home.includes(`(${p.credits} credits)`), `homepage ${p.name}`);
-  for (const p of PACK_SUMMARY) assert.ok(home.includes(`images: '${p.credits} credits', price: '${p.price}'`), `homepage ${p.name}`);
+  for (const p of PACK_SUMMARY) assert.ok(home.includes(`images: '${p.credits} credits', price: '${p.price} NZD'`), `homepage ${p.name}`);
 });
 
 test("each page has one H1 and embeds structured data", () => {

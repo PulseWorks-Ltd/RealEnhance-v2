@@ -208,7 +208,7 @@ export default function ExamplesPage() {
             Real before-and-after examples from real listing photos — interior and exterior, on both houses and apartments. Every enhancement below preserves the true structure, walls, and windows of the property.
           </p>
           <div className="mt-8">
-            <a href="/login">
+            <a href="/signup">
               <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 h-auto min-h-[3rem] py-3 whitespace-normal text-center sm:h-12 sm:py-0 sm:whitespace-nowrap text-base shadow-lg transition-all rounded-md">
                 Start Free Trial — 5 credits, no credit card
               </Button>
@@ -291,7 +291,7 @@ export default function ExamplesPage() {
           <p className="text-lg text-slate-600 mb-8">
             Start with 5 free credits. No credit card required.
           </p>
-          <a href="/login">
+          <a href="/signup">
             <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white px-10 h-auto min-h-[3.5rem] py-3 whitespace-normal text-center sm:h-14 sm:py-0 sm:whitespace-nowrap text-lg shadow-xl hover:-translate-y-0.5 transition-all rounded-md">
               Enhance Your Listing Photos — Free
               <ArrowRight className="ml-2 w-5 h-5" />

@@ -127,8 +127,8 @@ export default function Landing() {
   ] as const;
 
   const oneOffPacks = [
-    { name: 'Hero Pack', images: '7 credits', price: '$19' },
-    { name: 'Listing Pack', images: '20 credits', price: '$49' },
+    { name: 'Hero Pack', images: '7 credits', price: '$19 NZD' },
+    { name: 'Listing Pack', images: '20 credits', price: '$49 NZD' },
   ] as const;
 
   const bundles: {
@@ -190,7 +190,7 @@ export default function Landing() {
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4">
-              <a href="/login">
+              <a href="/signup">
                 <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 h-auto min-h-[3rem] py-3 whitespace-normal text-center sm:h-12 sm:py-0 sm:whitespace-nowrap text-base shadow-lg transition-all rounded-md">
                   Enhance Your Listing Photos — Free
                 </Button>
@@ -253,7 +253,7 @@ export default function Landing() {
               See how RealEnhance transforms everyday property photos into listing-ready images — without changing the structure or layout of the property.
             </p>
             <p className="text-sm text-slate-500 mt-2">
-              Click any example to try it with your own photos →
+              Drag any slider to compare. Try it on your own photos with 5 free credits.
             </p>
             <Link
               to="/examples"
@@ -266,9 +266,8 @@ export default function Landing() {
 
           <div className="mt-10 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
             {beforeAfterExamples.map((sample) => (
-              <a
+              <div
                 key={sample.type}
-                href="/login"
                 className="group relative overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 shadow-sm hover:shadow-lg transition-all duration-200 hover:scale-[1.03]"
               >
                 <div className="relative h-[36rem] bg-slate-100 p-4">
@@ -294,16 +293,16 @@ export default function Landing() {
                     <div className="text-xs text-slate-500">{sample.description}</div>
                   </div>
 
-                  <div className="mt-3 opacity-0 group-hover:opacity-100 transition-all duration-300 transform group-hover:translate-y-0 translate-y-2">
-                    <div className={`inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wide bg-gradient-to-r ${sample.gradient} text-white shadow-md`}>
+                  <div className="mt-3 transition-all duration-300 transform md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0 md:focus-within:opacity-100 md:focus-within:translate-y-0">
+                    <a href="/signup" className={`inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wide bg-gradient-to-r ${sample.gradient} text-white shadow-md`}>
                       Try Demo
                       <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
                         <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
                       </svg>
-                    </div>
+                    </a>
                   </div>
                 </div>
-              </a>
+              </div>
             ))}
           </div>
         </div>
@@ -408,7 +407,7 @@ export default function Landing() {
                 </div>
                 <p className="mt-4 text-sm text-slate-700 font-medium">{plan.coverage}</p>
                 <p className="mt-1 text-sm text-slate-500">{plan.audience}</p>
-                <a href="/login" className="mt-8">
+                <a href="/signup" className="mt-8">
                   <Button
                     className={`w-full ${
                       plan.highlight
@@ -429,6 +428,7 @@ export default function Landing() {
               "Plans reset monthly on your billing date",
               "Unlimited users per agency",
               "Purchase additional credit packs anytime",
+              "1 free retry and up to 3 free edits on each image",
             ].map((note) => (
               <li key={note} className="flex items-start gap-2">
                 <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -449,6 +449,11 @@ export default function Landing() {
                     <span className="text-2xl font-bold text-slate-900">{pack.price}</span>
                   </div>
                   <p className="text-sm text-slate-500 mt-1">{pack.images}</p>
+                  <a href="/signup" className="mt-4 block">
+                    <Button className="w-full bg-white border border-slate-300 text-slate-800 hover:bg-slate-50">
+                      Buy pack
+                    </Button>
+                  </a>
                 </div>
               ))}
             </div>
@@ -486,7 +491,7 @@ export default function Landing() {
           </div>
 
           <div className="mt-14 text-center">
-            <a href="/login">
+            <a href="/signup">
               <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 h-12 text-base shadow-lg transition-all rounded-md">
                 Start Free Trial (5 credits)
               </Button>
@@ -512,6 +517,24 @@ export default function Landing() {
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* Who we are */}
+      <section className="bg-white pt-16 text-center">
+        <div className="w-full px-4 sm:px-6 lg:px-10 max-w-2xl mx-auto">
+          <h2 className="text-xl lg:text-2xl font-serif font-semibold text-slate-900">
+            Made in New Zealand
+          </h2>
+          <p className="mt-2 text-slate-600">
+            RealEnhance is made by PulseWorks Limited, a New Zealand company, for New Zealand property managers, agents and home sellers. Want a walkthrough for your team, or have a question? Email us and you'll hear back from the person who builds it.
+          </p>
+          <a
+            href="mailto:hello@pulseworks.co.nz"
+            className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 hover:text-emerald-800 transition-colors"
+          >
+            hello@pulseworks.co.nz
+          </a>
         </div>
       </section>
 
@@ -546,7 +569,7 @@ export default function Landing() {
             Start with 5 free credits. No credit card required.
           </p>
           <div className="flex flex-col items-center gap-4">
-            <a href="/login">
+            <a href="/signup">
               <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white px-10 h-auto min-h-[3.5rem] py-3 whitespace-normal text-center sm:h-14 sm:py-0 sm:whitespace-nowrap text-lg shadow-xl hover:-translate-y-0.5 transition-all rounded-md">
                 Enhance Your Listing Photos — Free
                 <ArrowRight className="ml-2 w-5 h-5" />
